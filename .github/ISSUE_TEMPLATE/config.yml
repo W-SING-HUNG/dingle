@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题
+    url: https://github.com/W-SING-HUNG/dingle/security/advisories/new
+    about: 请在私下渠道报告漏洞，不要开公开 Issue。
+  - name: 使用与部署疑问
+    url: https://github.com/W-SING-HUNG/dingle/issues/new/choose
+    about: 安装、配置、部署类问题请先提交 Issue 反馈。

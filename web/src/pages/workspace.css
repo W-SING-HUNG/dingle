@@ -1,0 +1,454 @@
+/* ==========================================================================
+   工作台 / 空间 / 加入 / 我的 — 页面专属样式
+   只使用 tokens 变量；基础排版与 dg- 组件复用 components.css。
+   ========================================================================== */
+
+.ws-page {
+  /* 注意：不要用 padding 简写，否则会把 .page 的左右内边距清零，内容会顶到屏幕边缘 */
+  padding-top: var(--s-7);
+  padding-bottom: var(--s-11);
+}
+
+/* ---- 顶部欢迎区 ---- */
+.ws-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-5);
+  flex-wrap: wrap;
+}
+.ws-hero__title {
+  font-size: var(--t-2xl);
+  letter-spacing: var(--ls-tight);
+  margin-top: var(--s-2);
+}
+.ws-hero__sub {
+  margin-top: var(--s-2);
+  color: var(--muted);
+  font-size: var(--t-md);
+  max-width: 52ch;
+}
+.ws-hero__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+/* ---- 区块 ---- */
+.ws-section {
+  margin-top: var(--s-8);
+}
+.ws-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-4);
+}
+.ws-section__title {
+  font-size: var(--t-lg);
+  font-weight: 800;
+  letter-spacing: var(--ls-tight);
+}
+.ws-section__hint {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+/* ---- 列表与卡片 ---- */
+.ws-list {
+  display: grid;
+  gap: var(--s-3);
+}
+.ws-dcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  height: 100%;
+}
+.ws-dcard__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.ws-dcard__title {
+  font-weight: 700;
+  font-size: var(--t-md);
+  line-height: var(--lh-snug);
+}
+.ws-dcard__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin-top: var(--s-2);
+}
+.ws-dcard__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-top: auto;
+  padding-top: var(--s-2);
+}
+.ws-dcard__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.ws-dcard__link:hover {
+  color: var(--brand);
+}
+
+.ws-grid {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ws-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .ws-grid,
+  .ws-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .ws-grid,
+  .ws-grid--2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- 数字卡 ---- */
+.ws-stats {
+  display: grid;
+  gap: var(--s-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .ws-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .ws-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- 动态 ---- */
+.ws-activity {
+  display: grid;
+  gap: var(--s-2);
+}
+.ws-activity__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.ws-activity__item:last-child {
+  border-bottom: none;
+}
+.ws-activity__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-activity__label {
+  font-size: var(--t-sm);
+}
+.ws-activity__time {
+  color: var(--muted);
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+/* ---- 首屏快捷入口 ---- */
+.ws-entries {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .ws-entries {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ws-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  transition:
+    border-color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.ws-entry:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+}
+.ws-entry__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  background: var(--brand-50);
+  color: var(--brand);
+}
+.ws-entry__title {
+  font-weight: 700;
+}
+.ws-entry__desc {
+  color: var(--muted);
+  font-size: var(--t-sm);
+  line-height: var(--lh-normal);
+}
+
+/* ---- 空间头部 ---- */
+.ws-space-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.ws-space-head__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.ws-space-name {
+  font-size: var(--t-2xl);
+  letter-spacing: var(--ls-tight);
+}
+.ws-space-head__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.ws-space-stats {
+  display: grid;
+  gap: var(--s-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: var(--s-5);
+}
+@media (max-width: 760px) {
+  .ws-space-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- 成员 ---- */
+.ws-members {
+  display: grid;
+  gap: 0;
+}
+.ws-member {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.ws-member:last-child {
+  border-bottom: none;
+}
+.ws-member__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-member__name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: var(--lh-snug);
+}
+.ws-member__sub {
+  color: var(--muted);
+  font-size: var(--t-xs);
+  margin-top: 2px;
+}
+.ws-member__avatar {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-full);
+  background: var(--brand-50);
+  color: var(--brand);
+  font-weight: 600;
+}
+.ws-member__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-left: auto;
+  flex: none;
+}
+@media (max-width: 560px) {
+  .ws-member {
+    flex-wrap: wrap;
+  }
+  .ws-member__actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* ---- 邀请码弹窗 ---- */
+.ws-code {
+  font-family: var(--font-mono);
+  font-size: var(--t-xl);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-align: center;
+  padding: var(--s-4) var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  border: 1px dashed var(--line-strong);
+  color: var(--ink);
+}
+.ws-link-box {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.ws-link-box__url {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+/* ---- 我的账号 ---- */
+.ws-profile {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-5);
+  flex-wrap: wrap;
+}
+.ws-profile__main {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.ws-swatches {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+.ws-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-full);
+  border: 2px solid transparent;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.ws-swatch:hover {
+  transform: scale(1.08);
+}
+.ws-swatch[data-active='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface) inset;
+}
+
+.ws-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.ws-row:last-child {
+  border-bottom: none;
+}
+.ws-row__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-row__title {
+  font-weight: 600;
+}
+.ws-row__sub {
+  color: var(--muted);
+  font-size: var(--t-xs);
+  margin-top: 2px;
+}
+
+.ws-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  padding: var(--s-3) 0;
+}
+
+.ws-label {
+  display: block;
+  font-size: var(--t-xs);
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: var(--s-2);
+}
+
+/* ---- 加入空间页 ---- */
+.ws-join {
+  max-width: var(--w-narrow);
+  margin: 0 auto;
+  padding: var(--s-10) 0;
+  text-align: center;
+}
+.ws-join__art {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto var(--s-5);
+  border-radius: var(--r-lg);
+  background: var(--brand-50);
+  color: var(--brand);
+}
+.ws-join__title {
+  font-size: var(--t-xl);
+  letter-spacing: var(--ls-tight);
+}
+.ws-join__desc {
+  margin-top: var(--s-3);
+  color: var(--muted);
+  line-height: var(--lh-relaxed);
+}
+.ws-join__actions {
+  margin-top: var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  align-items: center;
+}

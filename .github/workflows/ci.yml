@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: lint · typecheck · test · build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.x']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: npm audit（仅报告）
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: 代码规范
+        run: npm run lint
+
+      - name: 格式校验
+        run: npm run format:check
+
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 算法单测
+        run: npm run test:engine
+
+      - name: API / 安全 / 集成测试
+        run: npm run test:api
+
+      - name: 构建产物
+        run: npm run build
+
+      - name: 启动自检（健康检查 + 首页）
+        run: |
+          set -euo pipefail
+          pid=
+          node scripts/seed.js
+          PORT=8787 node server/index.js &
+          pid=$!
+          trap 'kill "${pid:-}" 2>/dev/null || true' EXIT
+          healthy=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/api/health > /tmp/health.json; then
+              healthy=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$healthy" -ne 1 ]; then
+            echo "服务未能在 30 次重试内通过健康检查" >&2
+            cat /tmp/health.json 2>/dev/null || true
+            exit 1
+          fi
+          cat /tmp/health.json
+          curl -fsS -o /dev/null -w 'index:%{http_code}\n' http://127.0.0.1:8787/
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-node${{ matrix.node }}
+          path: dist
+          retention-days: 7

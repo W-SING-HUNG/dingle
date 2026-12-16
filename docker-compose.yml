@@ -1,0 +1,44 @@
+# 定了 Dingle —— 单服务部署
+# 用法：
+#   docker compose up -d --build      构建并后台启动
+#   docker compose logs -f           跟踪日志
+#   docker compose down              停止（数据保留在命名卷 dingle-data）
+
+services:
+  dingle:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dingle:1.2.0
+    container_name: dingle
+    restart: unless-stopped
+    ports:
+      # 宿主机端口:容器端口。容器内服务固定监听 8787
+      - '8787:8787'
+    environment:
+      NODE_ENV: production
+      NODE_NO_WARNINGS: '1'
+      PORT: '8787'
+      HOST: '0.0.0.0'
+      # SQLite 数据库文件路径，必须落在命名卷挂载点 /app/data 下
+      DINGLE_DB: /app/data/dingle.db
+      # Cookie Secure：反代已启用 HTTPS 时保持 1；纯 HTTP 本地演示改 0
+      DINGLE_COOKIE_SECURE: '1'
+      # 是否信任反向代理传来的 X-Forwarded-For：经过 nginx/Caddy 设 1，直连压测设 0
+      DINGLE_TRUST_PROXY: '1'
+    volumes:
+      # 命名卷持久化 SQLite 主库、-wal/-shm 兄弟文件与备份目录
+      - dingle-data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  dingle-data:

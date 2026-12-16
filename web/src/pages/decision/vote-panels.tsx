@@ -1,0 +1,375 @@
+/**
+ * 六种投票方式的选票面板。父组件持有 draft 与提交逻辑，这里只负责交互与展示。
+ * 键盘可达：排序上移/下移按钮；所有控件有 label / aria-label。
+ */
+import { useState } from 'react';
+import { Button, IconButton, Input, Chip, Panel } from '../../ui';
+import type { DecisionOption } from './types';
+
+/* ------------------------------ 单选 ------------------------------ */
+
+export function SingleChoicePanel({
+  options,
+  selected,
+  onSelect,
+  disabled
+}: {
+  options: DecisionOption[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="stack-2" role="radiogroup" aria-label="选择一个选项">
+      {options.map((opt) => {
+        const active = selected === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            disabled={disabled}
+            role="radio"
+            aria-checked={active}
+            className="dg-vote-card"
+            data-active={active}
+            onClick={() => onSelect(opt.id)}
+          >
+            <span className="dg-vote-card__radio" aria-hidden="true" />
+            <span className="grow">
+              <span className="dg-vote-card__title">{opt.label}</span>
+              {opt.note ? <span className="dg-vote-card__note">{opt.note}</span> : null}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------------ 批准 ------------------------------ */
+
+export function ApprovalPanel({
+  options,
+  selected,
+  onToggle,
+  onAll,
+  onNone,
+  disabled
+}: {
+  options: DecisionOption[];
+  selected: Set<string>;
+  onToggle: (id: string) => void;
+  onAll: () => void;
+  onNone: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="stack-2" role="group" aria-label="选择可接受的选项">
+      <div className="row-between wrap">
+        <span className="t-sm muted">已选 {selected.size} 个</span>
+        <div className="row row-2">
+          <Button size="sm" variant="quiet" onClick={onAll} disabled={disabled}>
+            全选
+          </Button>
+          <Button size="sm" variant="quiet" onClick={onNone} disabled={disabled}>
+            全不选
+          </Button>
+        </div>
+      </div>
+      {options.map((opt) => {
+        const active = selected.has(opt.id);
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            disabled={disabled}
+            role="checkbox"
+            aria-checked={active}
+            className="dg-vote-card"
+            data-active={active}
+            onClick={() => onToggle(opt.id)}
+          >
+            <span className="dg-vote-card__check" aria-hidden="true">
+              {active ? '✓' : ''}
+            </span>
+            <span className="grow">
+              <span className="dg-vote-card__title">{opt.label}</span>
+              {opt.note ? <span className="dg-vote-card__note">{opt.note}</span> : null}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------------ 排序 ------------------------------ */
+
+export function RankingPanel({
+  options,
+  ranked,
+  onReorder,
+  onMove,
+  onReset,
+  disabled
+}: {
+  options: DecisionOption[];
+  ranked: string[];
+  onReorder: (from: number, to: number) => void;
+  onMove: (index: number, dir: -1 | 1) => void;
+  onReset: () => void;
+  disabled?: boolean;
+}) {
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const labelOf = (id: string) => options.find((o) => o.id === id)?.label || id;
+
+  return (
+    <div className="stack-2">
+      <div className="row-between wrap">
+        <span className="t-sm muted">按偏好程度从高到低排列（第 1 名为最偏好）</span>
+        <Button size="sm" variant="quiet" onClick={onReset} disabled={disabled}>
+          恢复默认顺序
+        </Button>
+      </div>
+      <ol className="dg-rank-list">
+        {ranked.map((id, i) => (
+          <li
+            key={id}
+            className="dg-rank-row"
+            draggable={!disabled}
+            onDragStart={(e) => {
+              setDragIndex(i);
+              e.dataTransfer.effectAllowed = 'move';
+            }}
+            onDragEnd={() => setDragIndex(null)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragIndex !== null) onReorder(dragIndex, i);
+              setDragIndex(null);
+            }}
+            data-dragging={dragIndex === i ? 'true' : 'false'}
+          >
+            <span className="dg-rank-row__grip" aria-hidden="true">
+              ⋮⋮
+            </span>
+            <span className="dg-rank-row__idx num">{i + 1}</span>
+            <span className="grow">
+              <span className="dg-vote-card__title">{labelOf(id)}</span>
+            </span>
+            <span className="dg-rank-row__btns">
+              <IconButton
+                name="chevron-up"
+                label="上移"
+                disabled={disabled || i === 0}
+                onClick={() => onMove(i, -1)}
+              />
+              <IconButton
+                name="chevron-down"
+                label="下移"
+                disabled={disabled || i === ranked.length - 1}
+                onClick={() => onMove(i, 1)}
+              />
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/* ------------------------------ 评分 ------------------------------ */
+
+export function ScorePanel({
+  options,
+  scores,
+  onScore,
+  disabled
+}: {
+  options: DecisionOption[];
+  scores: Record<string, number>;
+  onScore: (id: string, value: number | null) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="stack-3">
+      {options.map((opt) => {
+        const raw = scores[opt.id];
+        const has = raw != null && raw !== undefined;
+        return (
+          <div key={opt.id} className="dg-score-row">
+            <div className="row-between">
+              <span className="dg-vote-card__title">{opt.label}</span>
+              <span className="num" style={{ fontWeight: 700 }}>
+                {has ? raw : '未打分'}
+              </span>
+            </div>
+            <div className="row row-2" style={{ gap: 10 }}>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                aria-label={`${opt.label} 评分滑杆`}
+                disabled={disabled}
+                value={has ? raw : 0}
+                onChange={(e) => onScore(opt.id, Number(e.target.value))}
+                className="dg-range grow"
+              />
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                aria-label={`${opt.label} 分数`}
+                style={{ width: 76 }}
+                disabled={disabled}
+                value={has ? raw : ''}
+                placeholder="—"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '') onScore(opt.id, null);
+                  else {
+                    const n = Number(v);
+                    if (Number.isFinite(n)) onScore(opt.id, Math.max(0, Math.min(100, Math.round(n))));
+                  }
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------------ 预算 ------------------------------ */
+
+export function BudgetPanel({
+  options,
+  allocations,
+  maxPoints,
+  onAlloc,
+  disabled
+}: {
+  options: DecisionOption[];
+  allocations: Record<string, number>;
+  maxPoints: number;
+  onAlloc: (id: string, value: number) => void;
+  disabled?: boolean;
+}) {
+  const spent = options.reduce((sum, o) => sum + Math.max(0, allocations[o.id] || 0), 0);
+  const remaining = maxPoints - spent;
+  const over = remaining < 0;
+  return (
+    <div className="stack-3">
+      <div className="row-between wrap">
+        <span className="t-sm muted">将 {maxPoints} 点分配给偏好更高的选项</span>
+        <Chip active={remaining >= 0}>
+          {remaining} / {maxPoints} 剩余
+        </Chip>
+      </div>
+      {options.map((opt) => {
+        const v = allocations[opt.id] || 0;
+        return (
+          <div key={opt.id} className="dg-budget-row">
+            <div className="row-between">
+              <span className="dg-vote-card__title">{opt.label}</span>
+              <span className="num" style={{ fontWeight: 700 }}>
+                {v} 点
+              </span>
+            </div>
+            <div className="row row-2" style={{ justifyContent: 'flex-end' }}>
+              <Button
+                size="sm"
+                variant="quiet"
+                icon="minus"
+                aria-label={`${opt.label} 减少 1 点`}
+                disabled={disabled || v <= 0}
+                onClick={() => onAlloc(opt.id, Math.max(0, v - 1))}
+              >
+                1
+              </Button>
+              <Button
+                size="sm"
+                variant="quiet"
+                aria-label={`${opt.label} 减少 10 点`}
+                disabled={disabled || v <= 0}
+                onClick={() => onAlloc(opt.id, Math.max(0, v - 10))}
+              >
+                −10
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`${opt.label} 增加 1 点`}
+                disabled={disabled || over}
+                onClick={() => onAlloc(opt.id, v + 1)}
+              >
+                +1
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`${opt.label} 增加 10 点`}
+                disabled={disabled || over}
+                onClick={() => onAlloc(opt.id, v + 10)}
+              >
+                +10
+              </Button>
+            </div>
+          </div>
+        );
+      })}
+      {over && <span className="dg-err">点数超出 {maxPoints} 上限，请减少分配点数。</span>}
+    </div>
+  );
+}
+
+/* ------------------------------ 表决 ------------------------------ */
+
+export function YesNoPanel({
+  value,
+  onSelect,
+  disabled,
+  hint
+}: {
+  value: 'yes' | 'no' | 'abstain' | null;
+  onSelect: (v: 'yes' | 'no' | 'abstain') => void;
+  disabled?: boolean;
+  hint?: string;
+}) {
+  const options = [
+    { id: 'yes', label: '赞成', desc: '同意通过' },
+    { id: 'no', label: '反对', desc: '不通过' },
+    { id: 'abstain', label: '弃权', desc: '不表态' }
+  ] as const;
+  return (
+    <div className="stack-2">
+      {hint ? (
+        <Panel outline>
+          <span className="t-sm muted">{hint}</span>
+        </Panel>
+      ) : null}
+      <div className="grid g3" role="radiogroup" aria-label="表决态度">
+        {options.map((opt) => {
+          const active = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              disabled={disabled}
+              role="radio"
+              aria-checked={active}
+              className="dg-vote-card dg-yn-card"
+              data-active={active}
+              onClick={() => onSelect(opt.id)}
+            >
+              <span className="dg-vote-card__title">{opt.label}</span>
+              <span className="dg-vote-card__note">{opt.desc}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

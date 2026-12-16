@@ -1,0 +1,210 @@
+/* ==========================================================================
+   定了 Dingle — 设计令牌
+   页面只允许使用这里的变量，禁止写死颜色/间距。
+   ========================================================================== */
+
+:root {
+  /* ---- 色彩：纸与墨 ---- */
+  --paper: #faf7f2;
+  --paper-2: #f2ece2;
+  --paper-3: #eae2d5;
+  --surface: #ffffff;
+  --surface-2: #fdfbf7;
+
+  --ink: #191411;
+  --ink-2: #3b332c;
+  --ink-3: #5a5049;
+  --muted: #6b6159;
+  --muted-2: #685e56;
+
+  /* 不随暗色主题翻转的墨 / 纸：墨底纸字表面（墨色卡、结果横幅等）专用 */
+  --ink-fixed: #191411;
+  --on-ink: #faf7f2;
+
+  --line: #e7dfd3;
+  --line-2: #d5c9b8;
+  --line-strong: #c2b4a1;
+
+  /* 轨道 / 进度填充：跨页统一口径 */
+  --track: #e8dfd2;
+  --track-fill: #3b332c;
+  --ring: color-mix(in srgb, var(--brand) 26%, transparent);
+
+  /* ---- 色彩：朱红（决定性动作） ---- */
+  --brand: #c8341f;
+  --brand-600: #a82915;
+  --brand-700: #8a2010;
+  --brand-100: #f7dcd6;
+  --brand-50: #fbece9;
+  --brand-contrast: #ffffff;
+
+  /* ---- 色彩：玉绿（正向结果） ---- */
+  --jade: #0f6b57;
+  --jade-600: #0b5646;
+  --jade-100: #d6e8e1;
+  --jade-50: #e9f2ee;
+
+  /* ---- 色彩：黄铜（提醒/次级标记） ---- */
+  --gold: #8a5f16;
+  --gold-100: #f0e2c6;
+  --gold-50: #f8f1e2;
+
+  /* ---- 语义色 ---- */
+  --ok: var(--jade);
+  --warn: #8a5a00;
+  --warn-bg: #fbf0d8;
+  --danger: #b3261e;
+  --danger-bg: #fbe6e4;
+  --info: #1f4f8a;
+  --info-bg: #e6eef8;
+
+  /* ---- 字体 ---- */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans SC', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono:
+    ui-monospace, SFMono-Regular, 'SF Mono', 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+
+  /* ---- 字号（可流式缩放） ---- */
+  --t-2xs: 11px;
+  --t-xs: 12px;
+  --t-sm: 13px;
+  --t-base: 15px;
+  --t-md: 16px;
+  --t-lg: 18px;
+  --t-xl: 22px;
+  --t-2xl: 28px;
+  --t-3xl: 36px;
+  --t-4xl: clamp(38px, 5.2vw, 56px);
+  --t-5xl: clamp(44px, 7vw, 76px);
+
+  /* ---- 行高 ---- */
+  --lh-tight: 1.14;
+  --lh-snug: 1.3;
+  --lh-normal: 1.55;
+  --lh-relaxed: 1.75;
+
+  /* ---- 字距 ---- */
+  --ls-tight: -0.022em;
+  --ls-tighter: -0.034em;
+  --ls-wide: 0.08em;
+
+  /* ---- 间距（4 基准） ---- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 48px;
+  --s-10: 64px;
+  --s-11: 88px;
+  --s-12: 120px;
+
+  /* ---- 圆角 ---- */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --r-2xl: 32px;
+  --r-full: 999px;
+
+  /* ---- 阴影（暖色，低对比） ---- */
+  --sh-1: 0 1px 2px rgba(58, 44, 30, 0.05), 0 1px 1px rgba(58, 44, 30, 0.04);
+  --sh-2: 0 2px 6px rgba(58, 44, 30, 0.07), 0 1px 2px rgba(58, 44, 30, 0.05);
+  --sh-3: 0 8px 24px -6px rgba(58, 44, 30, 0.16), 0 2px 6px rgba(58, 44, 30, 0.06);
+  --sh-4: 0 24px 60px -20px rgba(45, 33, 22, 0.28), 0 8px 20px -12px rgba(45, 33, 22, 0.14);
+  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+
+  /* ---- 边框 ---- */
+  --bw: 1px;
+
+  /* ---- 动效 ---- */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---- 层级 ---- */
+  --z-base: 1;
+  --z-sticky: 40;
+  --z-nav: 60;
+  --z-overlay: 100;
+  --z-modal: 110;
+  --z-toast: 200;
+
+  /* ---- 布局 ---- */
+  --w-page: 1180px;
+  --w-prose: 720px;
+  --w-narrow: 560px;
+  --nav-h: 64px;
+
+  color-scheme: light;
+}
+
+/* ============================ 暗色 ============================ */
+:root[data-theme='dark'] {
+  --paper: #141110;
+  --paper-2: #1c1816;
+  --paper-3: #26211d;
+  --surface: #201b18;
+  --surface-2: #262019;
+
+  --ink: #f6efe6;
+  --ink-2: #e6dccf;
+  --ink-3: #cdc1b4;
+  --muted: #b5a99b;
+  --muted-2: #a89c8f;
+
+  --line: #342d27;
+  --line-2: #443a31;
+  --line-strong: #5a4c40;
+
+  --track: #3a322b;
+  --track-fill: #e6dccf;
+
+  --brand: #ff8a75;
+  --brand-600: #ffa391;
+  --brand-700: #c8341f;
+  --brand-100: #4a2019;
+  --brand-50: #33201b;
+  --brand-contrast: #1a0d0a;
+
+  --jade: #4fb99b;
+  --jade-600: #6ac9ad;
+  --jade-100: #1e3d34;
+  --jade-50: #172b25;
+
+  --gold: #d9a44a;
+  --gold-100: #3d3018;
+  --gold-50: #2a2214;
+
+  --warn: #e0b055;
+  --warn-bg: #33280f;
+  --danger: #ff7b72;
+  --danger-bg: #3a1a17;
+  --info: #8fb6ea;
+  --info-bg: #16233a;
+
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sh-2: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --sh-3: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
+  --sh-4: 0 28px 70px -24px rgba(0, 0, 0, 0.75);
+  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  color-scheme: dark;
+}
+
+/* 减少动态效果 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms;
+    --dur: 1ms;
+    --dur-slow: 1ms;
+  }
+}

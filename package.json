@@ -1,0 +1,80 @@
+{
+  "name": "dingle",
+  "productName": "定了 Dingle",
+  "version": "1.2.0",
+  "private": false,
+  "type": "module",
+  "description": "定了 Dingle — 群体决策与公平分配引擎：六种投票方法、公平分配与约束排班，结果可独立复核",
+  "homepage": "https://github.com/W-SING-HUNG/dingle#readme",
+  "bugs": {
+    "url": "https://github.com/W-SING-HUNG/dingle/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/W-SING-HUNG/dingle.git"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "server": "node server/index.js",
+    "start": "node scripts/start.js",
+    "test": "node --test \"server/engine/__tests__/*.test.js\" \"tests/*.test.js\"",
+    "test:api": "node --test \"tests/*.test.js\"",
+    "test:engine": "node --test \"server/engine/__tests__/*.test.js\"",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit -p .",
+    "verify": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build",
+    "loadtest": "node scripts/loadtest.mjs",
+    "test:coverage": "node --test --experimental-test-coverage \"server/engine/__tests__/*.test.js\" \"tests/*.test.js\"",
+    "qa:web": "node scripts/qa/run.mjs --only=smoke,a11y,e2e",
+    "qa:web:smoke": "node scripts/qa/run.mjs --only=smoke",
+    "qa:web:a11y": "node scripts/qa/run.mjs --only=a11y",
+    "qa:web:e2e": "node scripts/qa/run.mjs --only=e2e"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "axe-core": "^4.10.2",
+    "eslint": "^9.39.4",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^7.3.8"
+  },
+  "license": "MIT",
+  "keywords": [
+    "group-decision",
+    "voting",
+    "consensus",
+    "social-choice",
+    "condorcet",
+    "schulze",
+    "fair-division",
+    "splits",
+    "scheduling",
+    "sqlite",
+    "sse",
+    "react",
+    "nodejs",
+    "zero-dependency"
+  ],
+  "author": {
+    "name": "Chenghang Weng",
+    "url": "https://github.com/W-SING-HUNG"
+  }
+}

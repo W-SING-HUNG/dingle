@@ -1,0 +1,140 @@
+/**
+ * 空间路由。
+ */
+import { all, get, run, logEvent } from '../db.js';
+import { bad, conflict, forbidden, notFound, rateLimit, unauthorized, HttpError } from '../http.js';
+import {
+  PURPOSE_LABEL,
+  PURPOSES,
+  assertMember,
+  createInvite,
+  joinByCode,
+  loadSpaceRow,
+  spaceDto
+} from '../service/space.js';
+import { listDecisions } from '../service/decision.js';
+
+function requireUser(ctx) {
+  if (!ctx.user) throw unauthorized('请先登录');
+  return ctx.user;
+}
+
+export function register(router) {
+  router.get('/api/spaces', (ctx) => {
+    if (!ctx.user) {
+      ctx.json(200, { items: [], nextCursor: null });
+      return;
+    }
+    const rows = all(
+      `SELECT s.* FROM spaces s JOIN space_members m ON m.space_id = s.id
+        WHERE m.user_id = ? ORDER BY s.created_at DESC LIMIT 40`,
+      ctx.user.id
+    );
+    ctx.json(200, { items: rows.map((r) => spaceDto(r, ctx.user.id)), nextCursor: null });
+  });
+
+  router.post('/api/spaces', (ctx) => {
+    const user = requireUser(ctx);
+    const name = String(ctx.body.name || '').trim();
+    if (name.length < 2) throw bad('空间名称至少 2 个字');
+    if (name.length > 30) throw bad('空间名称最多 30 个字');
+    const purpose = PURPOSES.includes(ctx.body.purpose) ? ctx.body.purpose : 'other';
+    const id = globalThis.crypto.randomUUID();
+    const now = new Date().toISOString();
+    run(
+      'INSERT INTO spaces (id, name, purpose, owner_id, created_at) VALUES (?, ?, ?, ?, ?)',
+      id,
+      name,
+      purpose,
+      user.id,
+      now
+    );
+    run(
+      'INSERT INTO space_members (space_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)',
+      id,
+      user.id,
+      'owner',
+      now
+    );
+    logEvent({ kind: 'space.create', actor: user.id, refType: 'space', refId: id });
+    ctx.json(201, { space: spaceDto(loadSpaceRow(id), user.id, { withDetail: true }) });
+  });
+
+  router.get('/api/spaces/:id', (ctx) => {
+    const row = loadSpaceRow(ctx.params.id);
+    const role = ctx.user ? assertMember(row.id, ctx.user.id) : null;
+    if (!role) throw unauthorized('请先登录');
+    const decisions = listDecisions(ctx, { spaceId: row.id, limit: 40 });
+    ctx.json(200, {
+      space: spaceDto(row, ctx.user.id, { withDetail: true }),
+      decisions
+    });
+  });
+
+  router.post('/api/spaces/:id/invites', (ctx) => {
+    const user = requireUser(ctx);
+    const row = loadSpaceRow(ctx.params.id);
+    assertMember(row.id, user.id, { needManage: true });
+    const invite = createInvite(row.id, user.id, {
+      maxUses: Number(ctx.body.maxUses) || 0,
+      ttlHours: Number(ctx.body.ttlHours) || 168
+    });
+    logEvent({ kind: 'space.invite', actor: user.id, refType: 'space', refId: row.id });
+    ctx.json(201, { ...invite, spaceId: row.id, spaceName: row.name });
+  });
+
+  router.post('/api/spaces/join', (ctx) => {
+    const user = requireUser(ctx);
+    if (!rateLimit(`join:${ctx.ip}`, 10, 60_000)) {
+      throw new HttpError(429, 'RATE_LIMITED', '尝试太频繁，请稍后再试');
+    }
+    if (!ctx.body.code) throw bad('请填写邀请码');
+    const { row, joined } = joinByCode(ctx.body.code, user.id);
+    // 幂等：已是成员时不重复记「加入了空间」，避免动态流出现重复事件
+    if (joined) logEvent({ kind: 'space.join', actor: user.id, refType: 'space', refId: row.id });
+    ctx.json(200, { space: spaceDto(row, user.id, { withDetail: true }), joined });
+  });
+
+  router.del('/api/spaces/:id/members/:userId', (ctx) => {
+    const user = requireUser(ctx);
+    const row = loadSpaceRow(ctx.params.id);
+    const targetId = ctx.params.userId;
+    const myRole = assertMember(row.id, user.id);
+    const target = get('SELECT * FROM space_members WHERE space_id = ? AND user_id = ?', row.id, targetId);
+    if (!target) throw notFound('这个人不在空间里');
+    if (targetId === row.owner_id) throw conflict('空间创建者不能被移除');
+    if (targetId !== user.id && myRole !== 'owner' && myRole !== 'admin') {
+      throw forbidden('只有管理员能移除成员');
+    }
+    run('DELETE FROM space_members WHERE space_id = ? AND user_id = ?', row.id, targetId);
+    ctx.json(200, { ok: true });
+  });
+
+  /** 调整成员角色：仅空间 owner 可操作；admin 无权升降；owner 角色不可改。 */
+  router.patch('/api/spaces/:id/members/:userId', (ctx) => {
+    const user = requireUser(ctx);
+    const row = loadSpaceRow(ctx.params.id);
+    if (row.owner_id !== user.id) throw forbidden('只有空间创建者能调整成员角色');
+    const targetId = ctx.params.userId;
+    const target = get('SELECT * FROM space_members WHERE space_id = ? AND user_id = ?', row.id, targetId);
+    if (!target) throw notFound('这个人不在空间里');
+    if (targetId === row.owner_id) throw conflict('空间创建者的角色不能被修改');
+    const role = ctx.body?.role;
+    if (role !== 'admin' && role !== 'member') throw bad('角色只能是 admin 或 member');
+    if (target.role !== role) {
+      run('UPDATE space_members SET role = ? WHERE space_id = ? AND user_id = ?', role, row.id, targetId);
+      logEvent({
+        kind: 'space.role',
+        actor: user.id,
+        refType: 'space',
+        refId: row.id,
+        data: { target: targetId, role }
+      });
+    }
+    ctx.json(200, { space: spaceDto(row, user.id, { withDetail: true }) });
+  });
+
+  router.get('/api/meta/purposes', (ctx) => {
+    ctx.json(200, { items: PURPOSES.map((p) => ({ id: p, label: PURPOSE_LABEL[p] })) });
+  });
+}

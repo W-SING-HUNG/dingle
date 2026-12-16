@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+data/
+qa-reports/
+package-lock.json
+*.db
+*.db-shm
+*.db-wal
+*.log

@@ -1,0 +1,305 @@
+/* ==========================================================================
+   决策主流程页面样式（NewDecision / Decision / DecisionResult / Verify）
+   只用 tokens 变量，不写死颜色。
+   ========================================================================== */
+
+/* ------- 新建：模板卡 ------- */
+.dg-tpl-card {
+  height: 100%;
+}
+.dg-tpl-card__btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+}
+.dg-tpl-card[data-active='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+/* ------- 新建：选项编辑行 ------- */
+.dg-opt-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.dg-opt-row__idx {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-full);
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
+/* ------- 新建：设置项 ------- */
+.dg-setting-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-3);
+}
+@media (min-width: 720px) {
+  .dg-setting-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dg-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.dg-setting-row strong {
+  display: block;
+  font-size: var(--t-sm);
+}
+.dg-setting-row .dg-hint {
+  display: block;
+  margin-top: 2px;
+}
+
+/* ------- 详情：双栏 ------- */
+.dg-detail-grid {
+  display: grid;
+  /* minmax(0, …) 防止子项 min-content 撑破网格轨道（375 窄档曾溢出 51px） */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
+}
+.dg-detail-grid > * {
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .dg-detail-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+/* ------- 投票卡片 ------- */
+.dg-vote-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-4);
+  border: var(--bw) solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+.dg-vote-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--sh-1);
+}
+.dg-vote-card[data-active='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.dg-vote-card__radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.dg-vote-card[data-active='true'] .dg-vote-card__radio {
+  border-color: var(--ink);
+  background: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+.dg-vote-card__check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--paper);
+}
+.dg-vote-card[data-active='true'] .dg-vote-card__check {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.dg-vote-card__title {
+  display: block;
+  font-weight: 650;
+  font-size: var(--t-base);
+  color: var(--ink);
+}
+.dg-vote-card__note {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+.dg-yn-card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+}
+
+/* ------- 排序列表 ------- */
+.dg-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.dg-rank-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: var(--bw) solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  cursor: grab;
+}
+.dg-rank-row[data-dragging='true'] {
+  opacity: 0.55;
+}
+.dg-rank-row__grip {
+  flex: none;
+  color: var(--muted-2);
+  letter-spacing: 2px;
+}
+.dg-rank-row__idx {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-full);
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+.dg-rank-row__btns {
+  display: inline-flex;
+  gap: 2px;
+}
+
+/* ------- 评分 ------- */
+.dg-score-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.dg-range {
+  accent-color: var(--brand);
+}
+
+/* ------- 预算 ------- */
+.dg-budget-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) 0;
+  border-bottom: var(--bw) solid var(--line);
+}
+.dg-budget-row:last-child {
+  border-bottom: 0;
+}
+
+/* ------- 解释列表 ------- */
+.dg-explain-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.dg-explain-list li {
+  position: relative;
+  padding-left: var(--s-4);
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+  line-height: var(--lh-normal);
+}
+.dg-explain-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.65em;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--r-full);
+  background: var(--brand);
+}
+
+/* ------- 参与者名单 ------- */
+.dg-participants {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.dg-participants li {
+  align-items: center;
+}
+
+/* ------- 两两矩阵：固定最小宽度，窄屏横滑不挤字 ------- */
+.dg-matrix-table {
+  min-width: 560px;
+}
+.dg-matrix-table th,
+.dg-matrix-table td {
+  white-space: nowrap;
+}
+.dg-matrix-table tbody th {
+  white-space: normal;
+  max-width: 160px;
+}
+.dg-matrix-hint {
+  display: none;
+}
+
+/* ------- 排序列表去掉默认符号 ------- */
+.dg-rank-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ------- 长选项名不撑破卡片 ------- */
+.dg-vote-card__title {
+  overflow-wrap: anywhere;
+}
+
+/* ------- 移动端兜底：投票区不横向溢出 ------- */
+@media (max-width: 620px) {
+  .dg-detail-grid {
+    gap: var(--s-3);
+  }
+  .dg-vote-card,
+  .dg-rank-row {
+    padding: var(--s-3);
+  }
+  .dg-matrix-table {
+    min-width: 520px;
+  }
+  .dg-matrix-hint {
+    display: block;
+  }
+}

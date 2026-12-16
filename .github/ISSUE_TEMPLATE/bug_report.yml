@@ -1,0 +1,64 @@
+name: Bug 报告
+description: 报告一个可复现的缺陷
+labels: ['bug', 'triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量把「环境、步骤、期望、实际」写清楚，便于我们直接复现。
+        安全问题请走 [SECURITY.md](../../blob/main/SECURITY.md)，不要在此公开细节。
+  - type: input
+    id: version
+    attributes:
+      label: 版本或提交
+      description: 'package.json 中的 version，或 commit SHA'
+      placeholder: 1.0.0 / a1b2c3d
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      options:
+        - 决策与计票
+        - 公平分配（分账 / 分摊 / 分配 / 房租）
+        - 排班求解
+        - 空间与邀请
+        - 账号与登录
+        - 结果复核
+        - 界面与可访问性
+        - 部署与运维
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 用 demo@dingle.app 登录
+        2. 打开决策「周六聚会定在哪」
+        3. 选择「排序」方法并提交
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 有报错请贴完整堆栈或接口响应
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: 操作系统、Node 版本、浏览器与视口宽度
+      placeholder: Ubuntu 22.04 / Node 22.23.4 / Chrome 146 / 1440×900
+    validations:
+      required: true

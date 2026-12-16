@@ -1,0 +1,25 @@
+# 依赖：容器内 npm ci 重建，不拷本机 node_modules
+node_modules/
+
+# 构建产物：容器内重新构建，避免本地旧产物混入镜像
+dist/
+
+# 本地数据（含主库、WAL/SHM、备份、探针数据库）
+data/
+
+# QA 报告与截图（不进镜像）
+qa-reports/
+
+# 日志
+*.log
+
+# 版本控制
+.git/
+.gitignore
+
+# 探针 / 临时脚本（不属于交付物）
+.probe/
+probe-decision.mjs
+
+# 注意：web/ 不在此列。构建阶段需要前端源码来跑 vite build，
+# 如果把 web/ 排除，镜像里就只剩后端、没有静态站点。
