@@ -1,6 +1,6 @@
 # 部署手册（DEPLOY）
 
-> 产品：定了 Dingle —— 群体决策与公平分配引擎。
+> 产品：定了 Dingle —— 群体决策与公平分配引擎。版本 1.3.0（2026-12-20）。
 > 形态：Node.js 22 原生后端（零第三方运行时依赖，`node:http` / `node:sqlite` / `node:crypto`）
 >
 > - React 19 / Vite 构建的静态前端 + SQLite 单文件库（WAL 模式）。单进程同时提供 API 与静态站点。
@@ -12,10 +12,10 @@
 
 ## 1. 运行前提
 
-- Node.js **>= 22.5.0**（内置 `node:sqlite`；低于此版本会报模块不存在）。本机核对：
+- Node.js **>= 22.12.0**（后端 `node:sqlite` 自 22.5.0 内置；Vite 7 / Vitest 5 工具链需 22.12+）。本机核对：
 
   ```bash
-  node -v    # 期望 v22.5.0 或更高
+  node -v    # 期望 v22.12.0 或更高
   ```
 
 - 后端运行期**不需要** `node_modules`：`package.json` 里的 `react` / `react-dom` 只在前端构建阶段使用。
@@ -31,7 +31,7 @@ Dockerfile 运行阶段用 **`node:22-slim`（Debian / glibc）**，不用 alpin
 - 上线前核对镜像内 Node 版本：
 
   ```bash
-  docker run --rm node:22-slim node -v    # 必须 >= v22.5.0
+  docker run --rm node:22-slim node -v    # 必须 >= v22.12.0
   ```
 
 ---
@@ -64,7 +64,7 @@ npm run server   # 后端 8787
 
 ```bash
 # 构建镜像
-docker build -t dingle:1.2.0 .
+docker build -t dingle:1.3.0 .
 
 # 启动：命名卷持久化 /app/data，端口 8787，开机自启
 docker run -d \
@@ -74,7 +74,7 @@ docker run -d \
   --restart unless-stopped \
   -e DINGLE_COOKIE_SECURE=1 \
   -e DINGLE_TRUST_PROXY=1 \
-  dingle:1.2.0
+  dingle:1.3.0
 
 # 查看日志 / 健康检查
 docker logs -f dingle
@@ -102,7 +102,7 @@ Compose 文件已包含：端口映射、命名卷、重启策略、健康检查
 
 ### 3.1 标准流程
 
-1. 确认运行环境：Node 版本 >= 22.5.0；容器方式部署需 Docker 守护进程与 Docker Compose 可用，且镜像构建环境可访问 Docker Hub。
+1. 确认运行环境：Node 版本 >= 22.12.0；容器方式部署需 Docker 守护进程与 Docker Compose 可用，且镜像构建环境可访问 Docker Hub。
 2. 准备持久化目录（Compose 用命名卷 `dingle-data` 挂 `/app/data`）。
 3. 按第 4 节配置环境变量；经反代对外时，打开 `DINGLE_TRUST_PROXY=1`，HTTPS 下打开 `DINGLE_COOKIE_SECURE=1`。
 4. 构建启动：`docker compose up -d --build`。
@@ -134,13 +134,17 @@ docker compose run --rm dingle node scripts/seed.js
 
 下表列出代码实际读取的环境变量；未被代码读取的变量不在此列。
 
-| 变量                   | 默认值           | 作用                                                                                                                                                    | 读取位置                                                            |
-| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `PORT`                 | `8787`           | 服务监听端口                                                                                                                                            | `server/index.js`                                                   |
-| `HOST`                 | `0.0.0.0`        | 绑定地址；容器内保持 `0.0.0.0`，本机调试可填 `127.0.0.1`                                                                                                | `server/index.js`                                                   |
-| `DINGLE_DB`            | `data/dingle.db` | SQLite 数据库文件路径，必须落在持久化卷下                                                                                                               | `server/db.js`（seed 经 db.js 同一变量）                            |
-| `DINGLE_COOKIE_SECURE` | 关闭（非 `1`）   | 会话 / 游客 Cookie 是否带 `Secure`：`1` 强制开启，`0` 强制关闭，留空跟随可信代理透传的 `X-Forwarded-Proto`。HTTPS 反代后设 `1`；HTTP 本机环境留空或 `0` | `server/auth.js` `requestIsSecure()`                                |
-| `DINGLE_TRUST_PROXY`   | 关闭（非 `1`）   | 是否采信反代传来的 `X-Forwarded-For`（按真实 IP 限流）与 `X-Forwarded-Proto`（决定 Cookie Secure）。经过 nginx/Caddy 设 `1`，直连压测设 `0`             | `server/http.js` `clientIp()`、`server/auth.js` `requestIsSecure()` |
+| 变量                           | 默认值           | 作用                                                                                                                                                                                  | 读取位置                                                            |
+| ------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `PORT`                         | `8787`           | 服务监听端口                                                                                                                                                                          | `server/index.js`                                                   |
+| `HOST`                         | `0.0.0.0`        | 绑定地址；容器内保持 `0.0.0.0`，本机调试可填 `127.0.0.1`                                                                                                                              | `server/index.js`                                                   |
+| `DINGLE_DB`                    | `data/dingle.db` | SQLite 数据库文件路径，必须落在持久化卷下                                                                                                                                             | `server/db.js`（seed 经 db.js 同一变量）                            |
+| `DINGLE_COOKIE_SECURE`         | 关闭（非 `1`）   | 会话 / 游客 Cookie 是否带 `Secure`：`1` 强制开启，`0` 强制关闭，留空跟随可信代理透传的 `X-Forwarded-Proto`。HTTPS 反代后设 `1`；HTTP 本机环境留空或 `0`                               | `server/auth.js` `requestIsSecure()`                                |
+| `DINGLE_TRUST_PROXY`           | `0`              | 是否采信反代传来的 `X-Forwarded-For`（按真实 IP 限流）与 `X-Forwarded-Proto`（决定 Cookie Secure）。经过 nginx/Caddy 设 `1`，直连保持 `0`，防止伪造头绕过限流                         | `server/http.js` `clientIp()`、`server/auth.js` `requestIsSecure()` |
+| `DINGLE_EVENT_RETENTION_DAYS`  | `180`            | 审计事件保留天数；非法或 ≤0 回退 180。超出保留期的事件在启动时与每日定时清理                                                                                                          | `server/index.js`、`server/db.js` `pruneExpiredEvents()`            |
+| `DINGLE_FAIRNESS_DP_BUDGET_MS` | `400`            | 公平分配零和分组最优解 DP 搜索预算（毫秒）；超出预算回落当前最优分组                                                                                                                  | `server/engine/fairness.js`                                         |
+| `DINGLE_PUBLIC_URL`            | 留空             | 站点公开访问绝对地址（如 `https://dingle.example.com`）；用于 robots.txt / sitemap.xml / canonical 与 og:url。留空时按可信代理协议与 Host 合法性校验推导，非法回退 `http://localhost` | `server/http.js`                                                    |
+| `DINGLE_DIST`                  | `dist/`          | 静态站点目录（含 `index.html` 与 `assets/`）；默认仓库根目录 `dist`，一般无需设置；测试用临时目录隔离构建产物                                                                         | `server/index.js`                                                   |
 
 补充：
 
@@ -166,6 +170,7 @@ docker compose run --rm dingle node scripts/seed.js
 - **上传大小**：`client_max_body_size 2m`（后端 JSON 体上限 512KB，这里留余量）。
 - **gzip**：对文本/JS/CSS/SVG 兜底压缩；**不要对 `text/event-stream` 开 gzip**，会缓冲 SSE 事件。
 - **静态资源**：`/assets/` 带内容指纹，后端已发 `immutable` 长缓存，示例里再补一层 30 天过期。
+- **HSTS**：443 示例配置下发 `Strict-Transport-Security: max-age=63072000; includeSubDomains`，仅在确认为 HTTPS 域名时启用。
 - **透传头**：`Host`、`X-Real-IP`、`X-Forwarded-For`、`X-Forwarded-Proto` 全部透传。
 
 也可以用 Caddy，核心等价项：关闭缓冲、拉长超时、透传 `X-Forwarded-*`；Caddy 自动 HTTPS。
@@ -274,13 +279,14 @@ npm run verify
 ### 8.2 测试与覆盖率
 
 ```bash
-npm test                 # 全量测试：算法引擎 84 例 + API/集成 81 例，共 165 例
+npm test                 # 后端测试：算法引擎 90 例 + API/集成 102 例
 npm run test:engine      # 仅算法引擎测试
 npm run test:api         # 仅 API / 集成测试
+npm run test:web         # 前端单元测试（Vitest + Testing Library，jsdom，160 例）
 npm run test:coverage    # Node 内置 V8 覆盖率（含行 / 分支 / 函数覆盖）
 ```
 
-当前基线（版本 1.2.0，数值以实际运行测试为准）：165 例全部通过；覆盖率行 93.18%、分支 80.62%、函数 92.01%。
+当前基线（版本 1.3.0，数值以实际运行测试为准）：全量 352 例全部通过（引擎 90 + API/集成 102 + 前端 160）；覆盖率行 94.66%、分支 82.91%、函数 93.77%。
 
 ### 8.3 前端自动化 QA
 
@@ -293,7 +299,7 @@ npm run qa:web
 - 运行前需已执行 `npm run build`（存在 `dist/index.html`）；本机需有 Chromium/Chrome，或通过 `CHROME_BIN` 指定浏览器可执行文件。
 - 截图产物目录由 `QA_SHOTS_DIR` 控制，默认 `/tmp/dingle-qa-shots`；扫描结果写入 `qa-reports/qa-*.json`，目录由 `QA_REPORT_DIR` 控制，默认 `qa-reports`。
 - 可选步骤：`npm run qa:web -- --only=smoke,a11y`（`smoke` / `a11y` / `e2e` 可组合）。
-- 当前基线：axe 扫描 34 个页面状态，0 违例（数值以实际运行为准）。
+- 当前基线：smoke 59 项；axe 扫描 34 个页面状态，0 违例（规则标签含 `wcag22a` / `wcag22aa`）；e2e 15 项（数值以实际运行为准）。
 
 ---
 
@@ -304,7 +310,7 @@ npm run qa:web
 | 端口被占用（`EADDRINUSE :8787`）             | Windows：`netstat -ano \| findstr :8787`；Linux：`lsof -i:8787`。确认占用进程后停掉，或改 `PORT`。8787 上可能存在正在运行的开发服务，处置前先核对进程归属，不要误杀。 |
 | `database is locked` / WAL 锁                | 后端已设 `busy_timeout=4000ms`。检查是否有多个进程同时写同一库；备份走 `VACUUM INTO`，不要在服务运行时直接替换主库文件；恢复按第 7 节先停服务。                       |
 | 页面 503「前端还没构建」                     | `dist/` 缺失。本机跑 `npm run build`；容器重新 `docker compose up -d --build`。                                                                                       |
-| 启动报 `node:sqlite` 不存在 / 实验性模块错误 | Node 版本低于 22.5.0。`node -v` 核对并升级；容器基础镜像保持 `node:22-slim` 并按 1 节约束核对主版本。                                                                 |
+| 启动报 `node:sqlite` 不存在 / 实验性模块错误 | Node 版本低于 22.5.0（构建与测试工具链需 22.12.0+）。`node -v` 核对并升级；容器基础镜像保持 `node:22-slim` 并按 1 节约束核对主版本。                                  |
 | SSE 不刷新 / 页面卡在读结果                  | 反代缓冲没关：核对 `proxy_buffering off`、读超时 3600s；后端日志看订阅是否建立。                                                                                      |
 | 登录态留不住                                 | HTTPS 下 `DINGLE_COOKIE_SECURE` 未设 `1`；或纯 HTTP 本机环境却设了 `1`。对照 5.2 检查。                                                                               |
 | 被限流 / 接口 429                            | 反代后 `DINGLE_TRUST_PROXY` 未设 `1`，后端按直连 IP 计数；检查是否有异常来源。                                                                                        |
@@ -315,7 +321,7 @@ npm run qa:web
 
 ## 10. 上线检查清单
 
-- [ ] Node 版本 >= 22.5.0（镜像基础 `node:22-slim`，已核对主版本不低于 22.5）
+- [ ] Node 版本 >= 22.12.0（镜像基础 `node:22-slim`，已核对主版本不低于 22.12）
 - [ ] `DINGLE_DB` 指向持久化卷（`/app/data/dingle.db`），数据不落在容器可写层
 - [ ] 生产库未跑 seed；种子账号弱口令（`demo@dingle.app` / `dingle2026`）未在公网暴露
 - [ ] 反代已开启 HTTPS，证书在有效期内，HTTP 已跳转 HTTPS

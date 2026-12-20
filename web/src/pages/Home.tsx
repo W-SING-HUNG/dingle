@@ -70,12 +70,12 @@ function winnerLabel(d: DecisionDTO): string | null {
   const labelOf = (id: string) => d.options?.find((o) => o.id === id)?.label;
   if (r.winner) {
     const label = labelOf(r.winner);
-    return label ? `定了：${label}` : '已出结果';
+    return label ? `胜者：${label}` : '已出结果';
   }
   if (Array.isArray(r.winners) && r.winners.length && voted > 0) {
     const labels = r.winners.map(labelOf).filter((v): v is string => Boolean(v));
     if (labels.length) {
-      return labels.length > 1 ? `并列：${labels.join('、')}` : `定了：${labels[0]}`;
+      return labels.length > 1 ? `并列：${labels.join('、')}` : `胜者：${labels[0]}`;
     }
   }
   return null;
@@ -86,6 +86,7 @@ const KIND_LABEL: Record<string, string> = {
   'user.register': '注册了账号'
 };
 
+/** 按动态类型解析可跳转路由；无关联对象时返回 null */
 function activityHref(a: ActivityItem): string | null {
   if (!a.refId) return null;
   if (a.refType === 'decision') return `/d/${a.refId}`;
@@ -95,6 +96,7 @@ function activityHref(a: ActivityItem): string | null {
   return null;
 }
 
+/** 按当前时段返回问候语 */
 function greeting(): string {
   const h = new Date().getHours();
   if (h >= 5 && h < 11) return '早上好';
@@ -103,6 +105,7 @@ function greeting(): string {
   return '晚上好';
 }
 
+/** 工作台首屏快捷入口：发起决策、公平分配、排班 */
 function QuickEntries() {
   const entries = [
     {
@@ -114,14 +117,14 @@ function QuickEntries() {
     {
       href: '/split',
       icon: 'scale' as const,
-      title: '公平分账',
+      title: '公平分配',
       desc: '完成 AA、房租与物品分配的精确分摊。'
     },
     {
       href: '/schedule',
       icon: 'calendar' as const,
-      title: '排班值日',
-      desc: '安排值日与值班班次，生成均衡清晰的班表。'
+      title: '排班',
+      desc: '轮流值班与排班，生成均衡清晰的班表。'
     }
   ];
   return (
@@ -141,6 +144,7 @@ function QuickEntries() {
   );
 }
 
+/** 待投票决策卡片：展示方法、所属空间与截止倒计时 */
 function PendingCard({ d }: { d: DecisionDTO }) {
   const countdown = useCountdown(d.deadline);
   return (
@@ -172,6 +176,7 @@ function PendingCard({ d }: { d: DecisionDTO }) {
   );
 }
 
+/** 进行中决策卡片：展示参与进度、截止时间与胜者结论 */
 function OpenCard({ d }: { d: DecisionDTO }) {
   const countdown = useCountdown(d.deadline);
   const winner = winnerLabel(d);
@@ -237,8 +242,10 @@ export default function Home() {
   });
 
   const visible = useMemo(() => {
-    const pending = (overview.data?.pendingDecisions || []).filter(() => statusFilter !== 'open');
-    const open = (overview.data?.openDecisions || []).filter(() => statusFilter !== 'pending');
+    const pendingAll = overview.data?.pendingDecisions || [];
+    const openAll = overview.data?.openDecisions || [];
+    const pending = statusFilter === 'open' ? [] : pendingAll;
+    const open = statusFilter === 'pending' ? [] : openAll;
     const sorter =
       sortBy === 'deadline'
         ? (a: DecisionDTO, b: DecisionDTO) => {
@@ -267,9 +274,9 @@ export default function Home() {
         <section className="ws-hero">
           <div>
             <div className="eyebrow">工作台</div>
-            <h1 className="ws-hero__title">登录后同步你的空间与决定</h1>
+            <h1 className="ws-hero__title">登录后同步你的空间与决策</h1>
             <p className="ws-hero__sub">
-              未登录可查看公开洞察；发起决策、投票与分账需注册身份，以保留参与记录。
+              未登录可查看公开洞察；发起决策、投票与分配需注册身份，以保留参与记录。
             </p>
           </div>
           <div className="ws-hero__actions">
@@ -353,7 +360,7 @@ export default function Home() {
           </Link>
           <Link href="/split">
             <Button variant="secondary" icon="scale">
-              分账
+              公平分配
             </Button>
           </Link>
           <Link href="/schedule">
@@ -474,7 +481,7 @@ export default function Home() {
           <section className="ws-section">
             <div className="ws-section__head">
               <h2 className="ws-section__title">我的空间</h2>
-              <span className="ws-section__hint">宿舍、家庭、社团、团队都在这里</span>
+              <span className="ws-section__hint">集中管理宿舍、家庭、社团、团队的空间</span>
             </div>
             {spaces.length > 0 ? (
               <div className="ws-grid ws-grid--2">
@@ -507,7 +514,7 @@ export default function Home() {
                 <EmptyState
                   icon="users"
                   title="还没有加入空间"
-                  desc="空间集中管理群体的决策、分账与排班；凭邀请码加入。"
+                  desc="空间集中管理群体的决策、分配与排班；凭邀请码加入。"
                   action={
                     <Link href="/new">
                       <Button size="sm" variant="primary" icon="plus">
@@ -534,7 +541,7 @@ export default function Home() {
               </Card>
               <Card padSm>
                 <Stat
-                  label="平均定下来耗时"
+                  label="平均办结耗时"
                   value={o.stats.avgResolveHours ? o.stats.avgResolveHours : '—'}
                   unit={o.stats.avgResolveHours ? '小时' : ''}
                   hint={o.stats.avgResolveHours ? '从发起到办结' : '暂无已结束决策'}

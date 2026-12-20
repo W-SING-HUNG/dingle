@@ -1,7 +1,7 @@
 /**
  * /space/:id 空间详情
  * 数据：GET /api/spaces/:id → { space, decisions }
- * 成员角色调整：PATCH /api/spaces/:id/members/:userId（仅 owner）。
+ * 资料编辑：PATCH /api/spaces/:id（仅可管理者）；成员角色调整：PATCH /api/spaces/:id/members/:userId。
  */
 import { useState, type ReactNode } from 'react';
 import { useAction, useAsync, useDocTitle } from '../lib/hooks';
@@ -19,8 +19,10 @@ import {
   ErrorPanel,
   Field,
   Icon,
+  Input,
   Modal,
   Panel,
+  Select,
   Skeleton,
   Stat
 } from '../ui';
@@ -39,6 +41,7 @@ type Member = {
 type SpaceDetail = {
   id: string;
   name: string;
+  purpose: string;
   purposeLabel: string;
   role: string | null;
   memberCount: number;
@@ -60,12 +63,23 @@ type SpaceResponse = { space: SpaceDetail; decisions: DecisionDTO[] };
 
 type Invite = { code: string; url: string; expiresAt: string | null };
 
+const PURPOSE_OPTIONS: { id: string; label: string }[] = [
+  { id: 'dorm', label: '宿舍' },
+  { id: 'family', label: '家庭' },
+  { id: 'club', label: '社团' },
+  { id: 'team', label: '团队' },
+  { id: 'class', label: '班级' },
+  { id: 'other', label: '其他' }
+];
+
+/** 按用途 id 匹配场景说明；与后端 purpose 枚举一一对应 */
 const PURPOSE_BLURB: Record<string, string> = {
-  宿舍: '共同决定合租安排、值日与公共开支。',
-  家庭: '家庭事项投票、预算与日程安排。',
-  社团: '活动策划、干事分工与成员意见收集。',
-  团队: '项目排期、方案选择与团队决议。',
-  其他: '小群体的共同事项，凭邀请码加入。'
+  dorm: '共同决定合租安排、值日与公共开支。',
+  family: '家庭事项投票、预算与日程安排。',
+  club: '活动策划、干事分工与成员意见收集。',
+  team: '项目排期、方案选择与团队决议。',
+  class: '班级事务、活动安排与意见收集。',
+  other: '小群体的共同事项，凭邀请码加入。'
 };
 
 function Section({
@@ -103,6 +117,10 @@ export default function Space({ id }: { id?: string }) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removing, setRemoving] = useState<Member | null>(null);
   const [roleTargetId, setRoleTargetId] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [draftPurpose, setDraftPurpose] = useState('other');
+  const [settingsError, setSettingsError] = useState<string | null>(null);
 
   const inviteAction = useAction(async () => {
     const res = await api.post<Invite>(`/api/spaces/${id}/invites`, {});
@@ -124,6 +142,34 @@ export default function Space({ id }: { id?: string }) {
     space.setData((prev) => (prev ? { ...prev, space: res.space } : prev));
     toast.success(role === 'admin' ? `已将 ${member.name} 设为管理员` : `已将 ${member.name} 降为成员`);
   });
+
+  const settingsAction = useAction(
+    async () => {
+      const name = draftName.trim();
+      if (name.length < 2 || name.length > 30) {
+        setSettingsError('空间名称需为 2–30 个字');
+        return;
+      }
+      const res = await api.patch<{ space: SpaceDetail }>(`/api/spaces/${id}`, {
+        name,
+        purpose: draftPurpose
+      });
+      space.setData((prev) => (prev ? { ...prev, space: res.space } : prev));
+      toast.success('空间资料已更新');
+      setSettingsOpen(false);
+      space.reload();
+    },
+    { onError: (err) => setSettingsError(errorText(err)) }
+  );
+
+  const openSettings = () => {
+    const current = space.data?.space;
+    if (!current) return;
+    setDraftName(current.name);
+    setDraftPurpose(current.purpose);
+    setSettingsError(null);
+    setSettingsOpen(true);
+  };
 
   const openInvite = () => {
     setInviteOpen(true);
@@ -179,7 +225,7 @@ export default function Space({ id }: { id?: string }) {
         <div className="stack-2">
           <div className="eyebrow">空间</div>
           <h1 className="ws-hero__title">{s.name}</h1>
-          <p className="ws-hero__sub">{PURPOSE_BLURB[s.purposeLabel] || PURPOSE_BLURB.其他}</p>
+          <p className="ws-hero__sub">{PURPOSE_BLURB[s.purpose] || PURPOSE_BLURB.other}</p>
           <div className="ws-dcard__meta">
             <Badge tone="outline">{s.purposeLabel}</Badge>
             <span className="t-xs muted">加入于 {fmtDate(myMember?.joinedAt || '')}</span>
@@ -190,11 +236,9 @@ export default function Space({ id }: { id?: string }) {
             邀请成员
           </Button>
           {s.canManage && (
-            <Link href="/spaces">
-              <Button variant="ghost" icon="settings">
-                管理空间
-              </Button>
-            </Link>
+            <Button variant="ghost" icon="settings" onClick={openSettings}>
+              管理空间
+            </Button>
           )}
         </div>
       </section>
@@ -220,7 +264,7 @@ export default function Space({ id }: { id?: string }) {
             <EmptyState
               icon="list"
               title="空间内还没有决策"
-              desc="发起决策并选择归属本空间后，会集中展示在这里。"
+              desc="发起决策并选择归属本空间后，会集中展示在空间内。"
               action={
                 <Link href="/new">
                   <Button size="sm" variant="primary" icon="plus">
@@ -309,11 +353,9 @@ export default function Space({ id }: { id?: string }) {
         hint="成员可据此理解共同事项的分工与边界"
         action={
           s.canManage ? (
-            <Link href="/spaces">
-              <Button size="sm" variant="ghost" icon="edit">
-                编辑资料
-              </Button>
-            </Link>
+            <Button size="sm" variant="ghost" icon="edit" onClick={openSettings}>
+              编辑资料
+            </Button>
           ) : undefined
         }
       >
@@ -380,6 +422,58 @@ export default function Space({ id }: { id?: string }) {
       </Modal>
 
       <Modal
+        open={settingsOpen}
+        title="空间资料"
+        onClose={() => !settingsAction.pending && setSettingsOpen(false)}
+        footer={
+          <>
+            <Button variant="ghost" disabled={settingsAction.pending} onClick={() => setSettingsOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              loading={settingsAction.pending}
+              disabled={settingsAction.pending}
+              onClick={() => void settingsAction.run()}
+            >
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div className="stack-3">
+          <Field
+            label="空间名称"
+            required
+            error={settingsError ?? undefined}
+            htmlFor="space-setting-name"
+            hint="2–30 个字"
+          >
+            <Input
+              id="space-setting-name"
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              maxLength={30}
+              aria-invalid={Boolean(settingsError)}
+            />
+          </Field>
+          <Field label="空间用途" required htmlFor="space-setting-purpose">
+            <Select
+              id="space-setting-purpose"
+              value={draftPurpose}
+              onChange={(e) => setDraftPurpose(e.target.value)}
+            >
+              {PURPOSE_OPTIONS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </Modal>
+
+      <Modal
         open={Boolean(removing)}
         title={removing?.id === user?.id ? '退出空间' : '移除成员'}
         onClose={() => !removeAction.pending && setRemoving(null)}
@@ -388,12 +482,7 @@ export default function Space({ id }: { id?: string }) {
             <Button variant="ghost" onClick={() => setRemoving(null)} disabled={removeAction.pending}>
               取消
             </Button>
-            <Button
-              variant="danger"
-              loading={removeAction.pending}
-              onClick={() => void removeAction.run()}
-              autoFocus
-            >
+            <Button variant="danger" loading={removeAction.pending} onClick={() => void removeAction.run()}>
               {removing?.id === user?.id ? '确认退出' : '确认移除'}
             </Button>
           </>

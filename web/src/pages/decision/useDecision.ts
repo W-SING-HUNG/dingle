@@ -1,6 +1,6 @@
 /**
  * 决策详情数据层：拉取、SSE 订阅（退避重连 / 页面隐藏暂停 / 卸载清理）、状态复位。
- * - 切换 :id 时先清空旧决策，避免上一条数据闪现；
+ * - 切换 :id 时先清空上一条决策，避免数据闪现；
  * - 所有请求带 AbortController，卸载或切换后丢弃结果；
  * - SSE 断线进入 offline 态，按指数退避重连，页面隐藏时不重连，可见后立即恢复；
  * - closed 事件后的回读同样受卸载守卫保护。
@@ -13,9 +13,19 @@ export type LiveStatus = 'live' | 'offline';
 
 type LiveCounts = Partial<Pick<DecisionDTO, 'participantCount' | 'votedCount' | 'participationPct'>>;
 
+// 指数退避重连：最多重试 5 次，基准间隔 1s，间隔封顶 15s。
 const MAX_RETRY = 5;
 const BASE_DELAY_MS = 1000;
 const MAX_DELAY_MS = 15000;
+
+/** 解析 SSE 文本帧；非 JSON 帧返回 null，由调用方跳过该帧。 */
+function safeParseFrame(data: string): unknown | null {
+  try {
+    return JSON.parse(data);
+  } catch {
+    return null;
+  }
+}
 
 export function useDecision(id: string | undefined) {
   const [decision, setDecision] = useState<DecisionDTO | null>(null);
@@ -95,21 +105,28 @@ export function useDecision(id: string | undefined) {
     const applyCounts = (c: LiveCounts) => setDecision((d) => (d && d.id === id ? { ...d, ...c } : d));
 
     const onSnap = (e: MessageEvent) => {
+      const data = safeParseFrame(e.data);
+      if (!data) return;
       setLiveStatus('live');
-      applyCounts(JSON.parse(e.data) as LiveCounts);
+      applyCounts(data as LiveCounts);
     };
     const onBallot = (e: MessageEvent) => {
+      const data = safeParseFrame(e.data);
+      if (!data) return;
       setLiveStatus('live');
-      const data = JSON.parse(e.data) as LiveCounts & { result?: Result | null };
-      applyCounts(data);
-      if (data.result) setResult(data.result);
+      const counts = data as LiveCounts & { result?: Result | null };
+      applyCounts(counts);
+      if (counts.result) setResult(counts.result);
     };
     const onParticipant = (e: MessageEvent) => {
+      const data = safeParseFrame(e.data);
+      if (!data) return;
       setLiveStatus('live');
-      applyCounts(JSON.parse(e.data) as LiveCounts);
+      applyCounts(data as LiveCounts);
     };
     const onClosed = async (e: MessageEvent) => {
-      const data = JSON.parse(e.data) as { result?: Result | null };
+      const data = safeParseFrame(e.data) as { result?: Result | null } | null;
+      if (!data) return;
       if (data.result) setResult(data.result);
       const ctrl = new AbortController();
       fetchCtrlRef.current = ctrl;

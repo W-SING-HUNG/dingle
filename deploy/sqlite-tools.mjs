@@ -2,10 +2,8 @@
 /**
  * 定了 Dingle —— SQLite 快照与完整性校验工具。
  *
- * 供 deploy/backup.sh 与 deploy/restore.sh 调用，单独成文件的原因：
- * 此前把 Node 程序内嵌在 `node -e '...'` 的单引号里，程序内部的 SQL 字符串
- * 也含单引号（VACUUM INTO '...'），shell 会提前截断，Node 收到残缺代码并以
- * ERR_SQLITE_ERROR 失败。改为独立 .mjs 文件后不再经过 shell 引号解析。
+ * 供 deploy/backup.sh 与 deploy/restore.sh 调用。独立 .mjs 文件可避免 SQL 字符串
+ * 中的单引号经 shell 单引号内嵌时被截断，保证程序不经过 shell 引号解析。
  *
  * 用法：
  *   node deploy/sqlite-tools.mjs snapshot <源库> <目标快照>

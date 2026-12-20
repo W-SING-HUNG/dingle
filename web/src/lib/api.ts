@@ -20,6 +20,7 @@ type Options = {
   timeout?: number;
 };
 
+/** 请求默认超时（毫秒）；超时后中止 fetch 并以 TIMEOUT 错误抛出 */
 const DEFAULT_TIMEOUT_MS = 20000;
 
 /** 归属为调用方主动取消：页面据此静默丢弃，不当成错误提示 */
@@ -40,13 +41,17 @@ function parseError(status: number, text: string): ApiError {
   return new ApiError(status, err?.code || 'ERROR', err?.message || `请求失败（${status}）`, err?.details);
 }
 
-async function rawFetch(
+/**
+ * 带超时与取消联动的 fetch 封装。
+ * 调用方 signal 取消时保留原生 AbortError；超时或非主动取消按网络/超时错误归类。
+ */
+async function baseFetch(
   method: string,
   path: string,
   body: unknown,
   opts: Options,
   accept: string
-): Promise<{ res: Response; text: string }> {
+): Promise<Response> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = window.setTimeout(() => {
@@ -59,7 +64,7 @@ async function rawFetch(
     else opts.signal.addEventListener('abort', onExternalAbort, { once: true });
   }
   try {
-    const res = await fetch(path, {
+    return await fetch(path, {
       method,
       credentials: 'same-origin',
       headers: {
@@ -69,9 +74,8 @@ async function rawFetch(
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal
     });
-    return { res, text: await res.text() };
   } catch (err) {
-    if (opts.signal?.aborted) throw err; // 调用方主动取消：保留原生 AbortError
+    if (opts.signal?.aborted) throw err;
     if (timedOut) throw new ApiError(0, 'TIMEOUT', '请求超时，请检查网络后重试。');
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new ApiError(0, 'TIMEOUT', '请求超时，请检查网络后重试。');
@@ -84,9 +88,10 @@ async function rawFetch(
 }
 
 async function request<T>(method: string, path: string, body?: unknown, opts: Options = {}): Promise<T> {
-  const { res, text } = await rawFetch(method, path, body, opts, 'application/json');
+  const res = await baseFetch(method, path, body, opts, 'application/json');
+  const text = await res.text();
   if (!res.ok) throw parseError(res.status, text);
-  if (!text) return null as T;
+  if (!text.trim()) throw new ApiError(res.status, 'BAD_RESPONSE', '服务返回的数据格式异常，请稍后重试。');
   try {
     return JSON.parse(text) as T;
   } catch {
@@ -94,16 +99,12 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
   }
 }
 
-/** 下载二进制/文本附件（如 .ics）：错误仍按 JSON 错误体解析 */
+/** 下载二进制/文本附件（如 .ics）：与 JSON 请求共用超时与取消语义，错误按 JSON 错误体解析 */
 export async function fetchBlob(
   path: string,
   opts: Options = {}
 ): Promise<{ blob: Blob; filename: string | null }> {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    headers: { Accept: '*/*' },
-    signal: opts.signal
-  });
+  const res = await baseFetch('GET', path, undefined, opts, '*/*');
   const disposition = res.headers.get('content-disposition') || '';
   const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
   const plain = /filename="?([^";]+)"?/i.exec(disposition);
@@ -135,7 +136,7 @@ export const api = {
   del: <T = unknown>(path: string, opts?: Options) => request<T>('DELETE', path, undefined, opts)
 };
 
-/** 统一把异常转成一句人话 */
+/** 把异常归一化为可读文案：ApiError 沿用其消息，Error 沿用 message，其余按兜底文案 */
 export function errorText(err: unknown): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof Error) return err.message;

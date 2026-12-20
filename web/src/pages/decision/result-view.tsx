@@ -1,10 +1,10 @@
 /**
  * 共享结果展示：横条排行、两两矩阵、解释与完整性信息。
- * 被 Decision（实时）与 DecisionResult（决定书）复用。
+ * 被 Decision（实时预览）与 DecisionResult（结果页）复用。
  */
 import { BarList, PairwiseMatrix, Badge, CopyButton } from '../../ui';
 import type { Result, ResultRow } from './types';
-import { METHOD_META, algorithmName } from './meta';
+import { algorithmName } from './meta';
 
 function winnerSet(result: Result): Set<string> {
   const ids = result.winners && result.winners.length ? result.winners : result.winner ? [result.winner] : [];
@@ -149,5 +149,3 @@ export function ResultIntegrity({ result, compact = false }: { result: Result; c
     </div>
   );
 }
-
-export { METHOD_META };

@@ -1,5 +1,5 @@
 /**
- * 核心回归测试：越权修复、一致性、输入上限、索引、SSE 与可观测性。
+ * 核心回归测试：越权防护（IDOR）、一致性、输入上限、索引、SSE 与可观测性。
  * 独立服务 + 独立数据库（系统临时目录），真实 HTTP 流程。
  * 运行：node --test tests/regression.test.js
  */
@@ -148,7 +148,7 @@ test('空间可见决策：owner 关闭后，非成员/游客经 /close 不能�
   assert.equal(closeOwner.status, 200);
   assert.equal(closeOwner.body.decision.status, 'closed');
 
-  // 修复前：这两条会走“已关闭早返回”分支把标题/结果泄露给非成员
+  // 已关闭决策的早返回分支同样过可见性校验，非成员拿不到标题与结果。
   const closeOther = await other.post(`/api/decisions/${spaceDecisionId}/close`);
   const closeAnon = await anon.post(`/api/decisions/${spaceDecisionId}/close`);
   assert.equal(closeOther.status, 403);
@@ -246,7 +246,7 @@ test('排班输入上限：成员/时间段超 50、min 非法均被 400 拒绝�
     }
   });
   assert.equal(badMin.status, 400);
-  assert.match(badMin.body.error.message, /min 必须是/);
+  assert.match(badMin.body.error.message, /值班次数下限/);
 });
 
 test('响应带 X-Request-Id，健康检查反映 db 与 uptime', async () => {
@@ -274,7 +274,7 @@ test('SSE 订阅：返回 event-stream，首帧带 retry 重连提示', async ()
   await reader.cancel();
 });
 
-test('新增索引已落库：按 owner / participant / actor 的高频查询走索引', () => {
+test('索引存在：按 owner / participant / actor 的高频查询走索引', () => {
   const db = new DatabaseSync(DB_PATH, { readOnly: true });
   const indexes = db
     .prepare("SELECT name FROM sqlite_master WHERE type='index'")

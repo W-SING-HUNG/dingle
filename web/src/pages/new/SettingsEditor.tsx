@@ -87,7 +87,7 @@ export function SettingsEditor({ draft, errors, spaces, spacesLoading, patch }: 
         </Field>
 
         <div className="dg-setting-grid">
-          <label className="dg-setting-row">
+          <div className="dg-setting-row">
             <div>
               <strong>允许改票</strong>
               <span className="dg-hint">提交后仍可修改本人选票</span>
@@ -97,8 +97,8 @@ export function SettingsEditor({ draft, errors, spaces, spacesLoading, patch }: 
               onChange={(v) => patch({ allowChange: v })}
               label="允许改票"
             />
-          </label>
-          <label className="dg-setting-row">
+          </div>
+          <div className="dg-setting-row">
             <div>
               <strong>实时公开结果</strong>
               <span className="dg-hint">结束前展示当前票数；关闭后仅在结束时公布结果</span>
@@ -108,8 +108,8 @@ export function SettingsEditor({ draft, errors, spaces, spacesLoading, patch }: 
               onChange={(v) => patch({ liveResult: v })}
               label="实时公开结果"
             />
-          </label>
-          <label className="dg-setting-row">
+          </div>
+          <div className="dg-setting-row">
             <div>
               <strong>游客可参与</strong>
               <span className="dg-hint">无需注册，填写昵称即可投票</span>
@@ -119,7 +119,7 @@ export function SettingsEditor({ draft, errors, spaces, spacesLoading, patch }: 
               onChange={(v) => patch({ guestAllowed: v })}
               label="游客可参与"
             />
-          </label>
+          </div>
         </div>
 
         {isYesNo && (
@@ -127,7 +127,7 @@ export function SettingsEditor({ draft, errors, spaces, spacesLoading, patch }: 
             <Field
               label="法定人数（参与率门槛）"
               error={errors.quorum}
-              hint="参与率达到这个百分比，结果才有效；0 表示不设"
+              hint="参与率达到该百分比，结果才有效；0 表示不设"
             >
               <Input
                 type="number"
@@ -172,7 +172,10 @@ export function SettingsEditor({ draft, errors, spaces, spacesLoading, patch }: 
         )}
 
         {spaces.length > 0 && (
-          <Field label="归属空间（可选）" hint="选了空间后，空间成员优先可见">
+          <Field
+            label="归属空间（可选）"
+            hint="选择空间后，仅空间成员可通过链接查看并参与；不选空间时，持链接者可参与。"
+          >
             <Select
               aria-label="归属空间"
               value={draft.spaceId}

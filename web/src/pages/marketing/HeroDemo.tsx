@@ -75,7 +75,7 @@ export function HeroDemo() {
     <div className="md-hero-card dg-card" aria-label="已结束的公开决策">
       <div className="row-between row-2 wrap">
         <div className="row row-2">
-          <Badge tone="jade">已定下来</Badge>
+          <Badge tone="jade">已结束</Badge>
           <Badge tone="outline">{item.methodLabel}</Badge>
         </div>
       </div>
@@ -86,7 +86,7 @@ export function HeroDemo() {
         <Icon name="trophy" size={18} className="brand-text" />
         <div className="stack-1">
           <div className="t-xs muted">胜者</div>
-          <div className="md-hero-card__winner-name">{item.winnerLabel ?? '未决出'}</div>
+          <div className="md-hero-card__winner-name">{item.winnerLabel ?? '暂无胜者'}</div>
         </div>
         <div className="grow" />
         <div className="stack-1" style={{ textAlign: 'right' }}>
@@ -136,7 +136,7 @@ export function TrustStrip() {
       <span className="num">{data.participantsTotal} 人次参与</span>
       <span className="dot" aria-hidden="true" />
       <span>
-        中位 <span className="num">{data.medianResolveHours}</span> 小时定下来
+        中位 <span className="num">{data.medianResolveHours}</span> 小时办结
       </span>
     </p>
   );

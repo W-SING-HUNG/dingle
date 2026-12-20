@@ -16,21 +16,17 @@ export type IconName =
   | 'chevron-down'
   | 'chevron-up'
   | 'chevron-right'
-  | 'chevron-left'
   | 'copy'
   | 'share'
   | 'download'
   | 'upload'
   | 'link'
-  | 'qr'
   | 'users'
   | 'user'
   | 'calendar'
   | 'clock'
   | 'list'
   | 'bar-chart'
-  | 'pie-chart'
-  | 'shuffle'
   | 'shield'
   | 'sparkles'
   | 'settings'
@@ -39,7 +35,6 @@ export type IconName =
   | 'trash'
   | 'edit'
   | 'lock'
-  | 'unlock'
   | 'eye'
   | 'eye-off'
   | 'alert'
@@ -52,31 +47,16 @@ export type IconName =
   | 'grid'
   | 'menu'
   | 'external'
-  | 'search'
   | 'mail'
   | 'key'
-  | 'repeat'
-  | 'table'
-  | 'play'
   | 'trophy'
   | 'flag'
   | 'star'
-  | 'zap'
   | 'wallet'
   | 'scale'
-  | 'dots'
-  | 'filter'
-  | 'smartphone'
   | 'swap'
   | 'target'
-  | 'help'
-  | 'gift'
-  | 'building'
-  | 'book'
-  | 'inbox'
-  | 'trending'
-  | 'heart'
-  | 'wand';
+  | 'inbox';
 
 const P: Record<IconName, ReactElement> = {
   check: <path d="M20 6 9 17l-5-5" />,
@@ -101,7 +81,6 @@ const P: Record<IconName, ReactElement> = {
   'chevron-down': <path d="m6 9 6 6 6-6" />,
   'chevron-up': <path d="m18 15-6-6-6 6" />,
   'chevron-right': <path d="m9 6 6 6-6 6" />,
-  'chevron-left': <path d="m15 6-6 6 6 6" />,
   copy: (
     <>
       <rect x="9" y="9" width="11" height="11" rx="2.2" />
@@ -130,14 +109,6 @@ const P: Record<IconName, ReactElement> = {
     <>
       <path d="M10.2 13.4a4.4 4.4 0 0 0 6.2 0l2.4-2.4a4.4 4.4 0 0 0-6.2-6.2l-1.2 1.2" />
       <path d="M13.8 10.6a4.4 4.4 0 0 0-6.2 0l-2.4 2.4a4.4 4.4 0 0 0 6.2 6.2l1.2-1.2" />
-    </>
-  ),
-  qr: (
-    <>
-      <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4" />
-      <rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4" />
-      <rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4" />
-      <path d="M14 14h2.5v2.5H14zM18.5 18.5H21V21h-2.5zM14 20.5h1.5V22H14zM20.5 14H22v1.5h-1.5z" />
     </>
   ),
   users: (
@@ -172,17 +143,6 @@ const P: Record<IconName, ReactElement> = {
     </>
   ),
   'bar-chart': <path d="M3.5 20.5h17M6.5 20V11m5 9V4.5m5 15.5v-6.5" />,
-  'pie-chart': (
-    <>
-      <path d="M12 3.4a8.6 8.6 0 1 0 8.6 8.6H12V3.4Z" />
-      <path d="M15.4 3.9A8.6 8.6 0 0 1 20.1 8.6h-4.7V3.9Z" />
-    </>
-  ),
-  shuffle: (
-    <>
-      <path d="M16.5 3.5h4v4M20.5 3.5 3.5 20.5M20.5 16.5v4h-4M15 15l5.5 5.5M3.5 3.5 9 9" />
-    </>
-  ),
   shield: <path d="M12 3.2 5 6.2v5.9c0 4.5 3 7.6 7 8.9 4-1.3 7-4.4 7-8.9V6.2l-7-3Z" />,
   sparkles: (
     <>
@@ -224,12 +184,6 @@ const P: Record<IconName, ReactElement> = {
     <>
       <rect x="4.2" y="10" width="15.6" height="11" rx="2.3" />
       <path d="M8 10V7.2a4 4 0 0 1 8 0V10" />
-    </>
-  ),
-  unlock: (
-    <>
-      <rect x="4.2" y="10" width="15.6" height="11" rx="2.3" />
-      <path d="M8 10V7.2a4 4 0 0 1 7.4-2.1" />
     </>
   ),
   eye: (
@@ -298,12 +252,6 @@ const P: Record<IconName, ReactElement> = {
       <path d="M10 5.5H6.4A2.4 2.4 0 0 0 4 7.9v9.7A2.4 2.4 0 0 0 6.4 20h9.7a2.4 2.4 0 0 0 2.4-2.4V14" />
     </>
   ),
-  search: (
-    <>
-      <circle cx="11" cy="11" r="6.8" />
-      <path d="m20.4 20.4-3.9-3.9" />
-    </>
-  ),
   mail: (
     <>
       <rect x="2.6" y="5.2" width="18.8" height="13.6" rx="2.4" />
@@ -316,21 +264,6 @@ const P: Record<IconName, ReactElement> = {
       <path d="m10.3 13.8 9.4-9.4M17 4.4l2.6 2.6M14.4 7l2.6 2.6" />
     </>
   ),
-  repeat: (
-    <>
-      <path d="M16.6 2.4 20.4 6l-3.8 3.6" />
-      <path d="M3.6 11.4V9.6A3.6 3.6 0 0 1 7.2 6h13.2" />
-      <path d="M7.4 21.6 3.6 18l3.8-3.6" />
-      <path d="M20.4 12.6v1.8a3.6 3.6 0 0 1-3.6 3.6H3.6" />
-    </>
-  ),
-  table: (
-    <>
-      <rect x="3" y="4.4" width="18" height="15.2" rx="2.2" />
-      <path d="M3 9.6h18M9.6 4.4v15.2" />
-    </>
-  ),
-  play: <path d="M8 4.8 19 12 8 19.2V4.8Z" />,
   trophy: (
     <>
       <path d="M8 21h8M12 17.2V21" />
@@ -340,7 +273,6 @@ const P: Record<IconName, ReactElement> = {
   ),
   flag: <path d="M5.4 21V3.2M5.4 4.2h9.2l-1.4 3.4 1.4 3.4H5.4" />,
   star: <path d="m12 3.2 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.2l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.2Z" />,
-  zap: <path d="M13.4 2.4 4.6 13.6h5.9l-1.2 8 9.1-11.8h-6.2l1.2-7.4Z" />,
   wallet: (
     <>
       <rect x="3" y="6" width="18" height="13.4" rx="2.6" />
@@ -352,20 +284,6 @@ const P: Record<IconName, ReactElement> = {
     <>
       <path d="M12 3v18M7.6 21h8.8M6 6.6 3 12.6h6L6 6.6ZM18 6.6l-3 6h6l-3-6Z" />
       <path d="M6 6.6 12 5l6 1.6" />
-    </>
-  ),
-  dots: (
-    <>
-      <circle cx="5.4" cy="12" r="1.5" />
-      <circle cx="12" cy="12" r="1.5" />
-      <circle cx="18.6" cy="12" r="1.5" />
-    </>
-  ),
-  filter: <path d="M3.4 5h17.2l-6.8 8v6.2l-3.6 1.8V13L3.4 5Z" />,
-  smartphone: (
-    <>
-      <rect x="6.4" y="2.4" width="11.2" height="19.2" rx="2.6" />
-      <path d="M10.6 18.6h2.8" />
     </>
   ),
   swap: (
@@ -381,51 +299,10 @@ const P: Record<IconName, ReactElement> = {
       <circle cx="12" cy="12" r="1.2" />
     </>
   ),
-  help: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M9.6 9.2a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2-2.4 3.6M12 17h.01" />
-    </>
-  ),
-  gift: (
-    <>
-      <rect x="3.2" y="8.2" width="17.6" height="12.6" rx="2.2" />
-      <path d="M3.2 12.6h17.6M12 8.2v12.6" />
-      <path d="M12 8.2S9.4 8.2 8 6.8a2.4 2.4 0 0 1 3.4-3.4C12.8 4.8 12 8.2 12 8.2Zm0 0s2.6 0 4-1.4a2.4 2.4 0 0 0-3.4-3.4C11.2 4.8 12 8.2 12 8.2Z" />
-    </>
-  ),
-  building: (
-    <>
-      <rect x="4.4" y="3.2" width="15.2" height="17.6" rx="2" />
-      <path d="M8.6 7.4h2M13.4 7.4h2M8.6 11.4h2M13.4 11.4h2M10 20.8v-4h4v4" />
-    </>
-  ),
-  book: (
-    <>
-      <path d="M4.4 5.2a2.4 2.4 0 0 1 2.4-2.4h12.8v18H6.8a2.4 2.4 0 0 0-2.4 2.4V5.2Z" />
-      <path d="M8.4 2.8v18" />
-    </>
-  ),
   inbox: (
     <>
       <path d="M3.6 13.4h4l1.4 2.8h6l1.4-2.8h4" />
       <path d="M3.6 13.4 6.4 4.2h11.2l2.8 9.2v5.2a2.2 2.2 0 0 1-2.2 2.2H5.8a2.2 2.2 0 0 1-2.2-2.2v-5.2Z" />
-    </>
-  ),
-  trending: (
-    <>
-      <path d="M3.4 17.6 9.2 11.8l3.6 3.6 7.4-7.4" />
-      <path d="M20.2 8v5h-5" />
-    </>
-  ),
-  heart: (
-    <path d="M12 20.4S3.6 15.4 3.6 9.6A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.4 3c0 5.8-8.4 10.8-8.4 10.8Z" />
-  ),
-  wand: (
-    <>
-      <path d="M4.6 20.4 14 11l-1-1-9.4 9.4 1 1Z" />
-      <path d="M15.6 4.6 17 6l-1.4 1.4L14.2 6l1.4-1.4ZM19.6 8.6 21 10l-1.4 1.4L18.2 10l1.4-1.4ZM15.4 12.4 16.8 13.8 15.4 15.2 14 13.8l1.4-1.4Z" />
-      <path d="M18.6 3.2v2M17.6 4.2h2" />
     </>
   )
 };

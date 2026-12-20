@@ -8,6 +8,8 @@
 ### 0.1 通信与信封
 
 - 请求/响应默认 `Content-Type: application/json; charset=utf-8`；SSE 与 ICS 导出为例外。
+- 响应 JSON 超过 1024B 且客户端 `Accept-Encoding` 含 `gzip` 时返回 `Content-Encoding: gzip`，并附带 `Vary: Accept-Encoding`；SSE 不压缩。
+- 站点公开绝对地址优先取 `DINGLE_PUBLIC_URL`；未设置时按可信代理协议与 Host 合法性校验推导，非法值回退 `http://localhost`，用于 canonical、`og:url`、robots 与 sitemap。
 - 成功：HTTP 200 或 201，响应体直接是业务对象，不使用 `data` 包裹。处理器未主动写响应时，框架回落为 `200 { "ok": true }`。
 - 失败统一结构：
 
@@ -25,30 +27,34 @@
 
 ### 0.2 状态码与错误码
 
-| HTTP | code                 | 语义                                                          |
-| ---- | -------------------- | ------------------------------------------------------------- |
-| 400  | `BAD_REQUEST`        | 参数缺失、类型非法、取值越界、JSON 解析失败、选票不合法       |
-| 401  | `UNAUTHORIZED`       | 需要登录但当前未登录                                          |
-| 403  | `FORBIDDEN`          | 已登录但无权限；跨站写请求被拒绝；邀请码过期或已用尽          |
-| 404  | `NOT_FOUND`          | 资源不存在；非管理者访问他人资源时按 404 隐藏资源存在性       |
-| 405  | `METHOD_NOT_ALLOWED` | 路径存在但方法不被支持                                        |
-| 409  | `CONFLICT`           | 邮箱唯一冲突；已有选票后锁定计票规则/选项；修改空间创建者角色 |
-| 410  | `GONE`               | 决策已过截止时间，不可再投票                                  |
-| 413  | `PAYLOAD_TOO_LARGE`  | 请求体超过 512 KB                                             |
-| 422  | `INVALID_STATE`      | 决策处于 `closed` 或 `canceled`，当前操作在该状态下不被允许   |
-| 429  | `RATE_LIMITED`       | 触发限流                                                      |
-| 500  | `INTERNAL`           | 未处理的服务端异常，响应体不暴露堆栈                          |
+| HTTP | code                     | 语义                                                          |
+| ---- | ------------------------ | ------------------------------------------------------------- |
+| 400  | `BAD_REQUEST`            | 参数缺失、类型非法、取值越界、JSON 解析失败、选票不合法       |
+| 401  | `UNAUTHORIZED`           | 需要登录但当前未登录                                          |
+| 403  | `FORBIDDEN`              | 已登录但无权限；跨站写请求被拒绝；邀请码过期或已用尽          |
+| 404  | `NOT_FOUND`              | 资源不存在；非管理者访问他人资源时按 404 隐藏资源存在性       |
+| 405  | `METHOD_NOT_ALLOWED`     | 路径存在但方法不被支持                                        |
+| 409  | `CONFLICT`               | 邮箱唯一冲突；已有选票后锁定计票规则/选项；修改空间创建者角色 |
+| 410  | `GONE`                   | 决策已过截止时间，不可再投票                                  |
+| 413  | `PAYLOAD_TOO_LARGE`      | 请求体超过 512 KB                                             |
+| 415  | `UNSUPPORTED_MEDIA_TYPE` | 非空请求体的 `Content-Type` 不是 `application/json`           |
+| 422  | `INVALID_STATE`          | 决策处于 `closed` 或 `canceled`，当前操作在该状态下不被允许   |
+| 429  | `RATE_LIMITED`           | 触发限流                                                      |
+| 500  | `INTERNAL`               | 未处理的服务端异常，响应体不暴露堆栈                          |
 
 ### 0.3 身份与 Cookie
 
 - 登录会话 Cookie：`dg_sid`，HttpOnly，SameSite=Lax，有效期 30 天；落库只存令牌的 SHA-256 摘要，库内不存明文令牌。
 - 游客身份 Cookie：`dg_gid`，HttpOnly，有效期 365 天。
 - Secure 属性由 `DINGLE_COOKIE_SECURE` 与可信代理头决定；本地纯 HTTP 不带 Secure。
+- `DINGLE_TRUST_PROXY` 默认 `0`：只有显式设为 `1` 时才采信反代透传的 `X-Forwarded-For` 与 `X-Forwarded-Proto`；直连保持 `0`。
 - 写方法（POST/PUT/PATCH/DELETE）校验 `Origin`，缺失时回退 `Referer`；两者都缺失视为非浏览器客户端放行。Origin/Referer 与 Host 不一致返回 403。
 
 ### 0.4 输入与分页
 
-- 请求体必须是 JSON 对象；数组、原始值、`null` 一律 400。解析时剥离 `__proto__`、`constructor`、`prototype` 键；嵌套深度上限 8，数组长度上限 5000。
+- 请求体必须是 JSON 对象；数组、原始值、`null` 一律 400。非空请求体的 `Content-Type` 不是 `application/json` 返回 415；请求体不是合法 JSON 返回 400。解析时剥离 `__proto__`、`constructor`、`prototype` 键；嵌套深度上限 8，数组长度上限 5000。
+- 名字、标题、描述、选项等文本字段经 `cleanText` 清洗：去除 C0 / DEL 控制符，单行归一、多行保留换行。
+- 参与者身份以 `(decision_id, COALESCE(user_id, guest_key))` 唯一表达式索引约束，同一身份重复加入为幂等操作。
 - 时间字段一律为 ISO-8601 UTC 字符串；非法日期在设置归一化时落为 `null`，不抛 500。
 - 实体 ID 为 `crypto.randomUUID()` 字符串。
 - 列表接口统一返回 `{ "items": [...], "nextCursor": null }`；当前未实现游标分页，`nextCursor` 恒为 `null`。`limit` 查询参数裁剪到 1–100，缺省 50；空间、分账、排班列表固定上限 40。
@@ -292,46 +298,47 @@
 
 ### 2.1 认证与账号
 
-| 方法  | 路径                 | 鉴权 | 请求体 / 参数                                                                 | 成功响应                                               | 主要错误码与语义                                                                                            |
-| ----- | -------------------- | ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| POST  | `/api/auth/register` | 公开 | `{ email, password, name }`；邮箱合法且 ≤120 字符；密码 8–72 位；昵称 1–24 字 | 201 `{ user }`，种 `dg_sid`                            | 400 参数不合法；409 邮箱已注册；429 注册限流（12 次/分钟/IP）                                               |
-| POST  | `/api/auth/login`    | 公开 | `{ email, password }`                                                         | 200 `{ user }`，种 `dg_sid`                            | 401 邮箱或密码不对（账号不存在与口令错误同口径，不区分）；429 登录限流（20 次/分钟/IP，10 次/分钟/IP+邮箱） |
-| POST  | `/api/auth/logout`   | 任意 | 无                                                                            | 200 `{ ok: true }`，销毁会话并清 `dg_sid`              | —                                                                                                           |
-| GET   | `/api/auth/me`       | 公开 | 无                                                                            | 200 `{ user: User\|null, guest: { key, name }\|null }` | —                                                                                                           |
-| POST  | `/api/auth/guest`    | 公开 | `{ name? }`                                                                   | 200 `{ guest: { key, name } }`，种 `dg_gid`            | 400 昵称不合法；429 限流（60 次/分钟/IP）                                                                   |
-| PATCH | `/api/me`            | 登录 | `{ name?, avatar? }`；avatar 须为内置编号之一                                 | 200 `{ user }`                                         | 401 未登录；400 无更新字段或头像编号不合法                                                                  |
+| 方法  | 路径                 | 鉴权 | 请求体 / 参数                                                                 | 成功响应                                               | 主要错误码与语义                                                                                              |
+| ----- | -------------------- | ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| POST  | `/api/auth/register` | 公开 | `{ email, password, name }`；邮箱合法且 ≤120 字符；密码 8–72 位；昵称 1–24 字 | 201 `{ user }`，种 `dg_sid`                            | 400 参数不合法；409 邮箱已注册；429 注册限流（12 次/分钟/IP）                                                 |
+| POST  | `/api/auth/login`    | 公开 | `{ email, password }`                                                         | 200 `{ user }`，种 `dg_sid`                            | 401 邮箱或密码不正确（账号不存在与口令错误同口径，不区分）；429 登录限流（20 次/分钟/IP，10 次/分钟/IP+邮箱） |
+| POST  | `/api/auth/logout`   | 任意 | 无                                                                            | 200 `{ ok: true }`，销毁会话并清 `dg_sid`              | —                                                                                                             |
+| GET   | `/api/auth/me`       | 公开 | 无                                                                            | 200 `{ user: User\|null, guest: { key, name }\|null }` | —                                                                                                             |
+| POST  | `/api/auth/guest`    | 公开 | `{ name? }`                                                                   | 200 `{ guest: { key, name } }`，种 `dg_gid`            | 400 昵称不合法；429 限流（60 次/分钟/IP）                                                                     |
+| PATCH | `/api/me`            | 登录 | `{ name?, avatar? }`；avatar 须为内置编号之一                                 | 200 `{ user }`                                         | 401 未登录；400 无更新字段或头像编号不合法                                                                    |
 
 ### 2.2 空间
 
-| 方法   | 路径                              | 鉴权 / 角色                             | 请求体 / 参数                                                                                             | 成功响应                                                                          | 主要错误码与语义                                                                  |
-| ------ | --------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| GET    | `/api/spaces`                     | 登录可选                                | 无                                                                                                        | 200 `{ items: [Space], nextCursor: null }`；未登录返回空列表                      | —                                                                                 |
-| POST   | `/api/spaces`                     | 登录                                    | `{ name, purpose? }`；名称 2–30 字                                                                        | 201 `{ space }`（详情视图）                                                       | 400 名称不合法                                                                    |
-| GET    | `/api/spaces/:id`                 | 空间成员                                | 路径 `id`                                                                                                 | 200 `{ space: Space(详情), decisions: [Decision] }`                               | 404 空间不存在；401 未登录；403 非成员                                            |
-| POST   | `/api/spaces/:id/invites`         | owner / admin                           | `{ maxUses?, ttlHours? }`；`maxUses` 为 0–1000 整数（0 不限），缺省 0；`ttlHours` 为 1–720 整数，缺省 168 | 201 `{ code, url, expiresAt, spaceId, spaceName }`                                | 400 参数越界；403 非管理员；404 空间不存在                                        |
-| POST   | `/api/spaces/join`                | 登录                                    | `{ code }`                                                                                                | 200 `{ space: Space(详情), joined: boolean }`；已是成员时幂等返回 `joined: false` | 400 缺少邀请码；404 邀请码无效；403 邀请码过期或已用尽；429 限流（10 次/分钟/IP） |
-| DELETE | `/api/spaces/:id/members/:userId` | 登录；本人退出，或 owner/admin 移除他人 | 路径 `userId`                                                                                             | 200 `{ ok: true }`                                                                | 404 目标不在空间；409 空间创建者不能被移除；403 非 owner/admin 移除他人           |
-| PATCH  | `/api/spaces/:id/members/:userId` | 仅 owner                                | `{ role: 'admin' \| 'member' }`                                                                           | 200 `{ space: Space(详情) }`；写入 `space.role` 审计事件                          | 403 非 owner；404 目标非成员；409 不能修改创建者角色；400 角色取值非法            |
-| GET    | `/api/meta/purposes`              | 公开                                    | 无                                                                                                        | 200 `{ items: [{ id, label }] }`                                                  | —                                                                                 |
+| 方法   | 路径                              | 鉴权 / 角色                             | 请求体 / 参数                                                                                                      | 成功响应                                                                          | 主要错误码与语义                                                                  |
+| ------ | --------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/api/spaces`                     | 登录可选                                | 无                                                                                                                 | 200 `{ items: [Space], nextCursor: null }`；未登录返回空列表                      | —                                                                                 |
+| POST   | `/api/spaces`                     | 登录                                    | `{ name, purpose? }`；名称 2–30 字                                                                                 | 201 `{ space }`（详情视图）                                                       | 400 名称不合法                                                                    |
+| GET    | `/api/spaces/:id`                 | 空间成员                                | 路径 `id`                                                                                                          | 200 `{ space: Space(详情), decisions: [Decision] }`                               | 404 空间不存在；401 未登录；403 非成员                                            |
+| PATCH  | `/api/spaces/:id`                 | owner / admin                           | `{ name?, purpose? }`（部分更新）；名称 2–30 字；`purpose` 取值 `dorm \| family \| club \| team \| class \| other` | 200 `{ space: Space(详情) }`                                                      | 400 名称或用途不合法；403 非 owner/admin；404 空间不存在                          |
+| POST   | `/api/spaces/:id/invites`         | owner / admin                           | `{ maxUses?, ttlHours? }`；`maxUses` 为 0–1000 整数（0 不限），缺省 0；`ttlHours` 为 1–720 整数，缺省 168          | 201 `{ code, url, expiresAt, spaceId, spaceName }`                                | 400 参数越界；403 非管理员；404 空间不存在                                        |
+| POST   | `/api/spaces/join`                | 登录                                    | `{ code }`                                                                                                         | 200 `{ space: Space(详情), joined: boolean }`；已是成员时幂等返回 `joined: false` | 400 缺少邀请码；404 邀请码无效；403 邀请码过期或已用尽；429 限流（10 次/分钟/IP） |
+| DELETE | `/api/spaces/:id/members/:userId` | 登录；本人退出，或 owner/admin 移除他人 | 路径 `userId`                                                                                                      | 200 `{ ok: true }`                                                                | 404 目标不在空间；409 空间创建者不能被移除；403 非 owner/admin 移除他人           |
+| PATCH  | `/api/spaces/:id/members/:userId` | 仅 owner                                | `{ role: 'admin' \| 'member' }`                                                                                    | 200 `{ space: Space(详情) }`；写入 `space.role` 审计事件                          | 403 非 owner；404 目标非成员；409 不能修改创建者角色；400 角色取值非法            |
+| GET    | `/api/meta/purposes`              | 公开                                    | 无                                                                                                                 | 200 `{ items: [{ id, label }] }`                                                  | —                                                                                 |
 
-邀请码由加密随机数生成；写入时若撞唯一键冲突，自动换码重试（最多数次），仍冲突才返回错误。
+邀请码由加密随机数生成：前缀 `J` 加 12 位大写十六进制（6 个随机字节，总长 13 位，48 bit 随机性）；写入时若撞唯一键冲突，自动换码重试（最多数次），仍冲突才返回错误。种子数据中的固定邀请码保持可用。
 
 ### 2.3 决策
 
-| 方法   | 路径                          | 鉴权 / 角色                        | 请求体 / 参数                                                                                                | 成功响应                                                                                                                                 | 主要错误码与语义                                                                                                                        |
-| ------ | ----------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/decisions`              | 登录可选                           | 查询 `spaceId`、`status`、`mine=1\|true`、`limit`                                                            | 200 `{ items: [Decision], nextCursor: null }`；可见范围：本人创建/参与、所属空间成员、链接可见决策                                       | —                                                                                                                                       |
-| POST   | `/api/decisions`              | 登录                               | `{ title, description?, method, options, settings?, spaceId? }`；标题 2–80 字；描述 ≤400 字；`method` 见下表 | 201 `{ decision }`；创建者自动成为第一个参与者                                                                                           | 400 方法不支持 / 选项不合法；403 非空间成员挂入他人空间；429 创建限流（40 次/分钟/用户）                                                |
-| GET    | `/api/decisions/:id`          | 可见即可访问                       | 路径 `id`                                                                                                    | 200 `{ decision }`；按当前身份填充 `myParticipant` / `myBallot` / `canManage`                                                            | 404 不存在；403 空间可见决策对非成员拒绝                                                                                                |
-| PATCH  | `/api/decisions/:id`          | 管理者                             | `{ status: 'canceled' }` 或 `{ title?, description?, settings?, options? }`                                  | 200 `{ decision }`                                                                                                                       | 401 未登录；404 非管理者；422 已结束 / 已取消状态不可改；409 已有选票后不能改计票规则或选项；400 无修改内容                             |
-| DELETE | `/api/decisions/:id`          | 管理者                             | 无                                                                                                           | 200 `{ ok: true }`；级联清理参与者与选票                                                                                                 | 401 未登录；404 非管理者                                                                                                                |
-| POST   | `/api/decisions/:id/join`     | 可见即可访问                       | `{ name? }`（游客昵称，≤16 字）                                                                              | 200 `{ participant: { id, name, weight, hasVoted }, decision }`；已加入返回原记录                                                        | 422 决策已结束（closed）或已取消（canceled）；403 空间可见决策非成员 / 游客被禁；403 仅登录用户参与的决策拒绝游客                       |
-| PUT    | `/api/decisions/:id/ballot`   | 可见即可访问                       | `{ payload }`，形状见 2.3.1                                                                                  | 200 `{ ballot: { participantId, payload, revision, updatedAt }, result, votedCount, participantCount }`；重复投票为覆盖，`revision` 递增 | 403 不可见；422 已结束 / 已取消；410 已过截止时间；409 `allowChange === false` 且已投票；400 选票不合法；429 投票限流（120 次/分钟/IP） |
-| POST   | `/api/decisions/:id/close`    | 管理者；到点由读取路径惰性自动关闭 | 无                                                                                                           | 200 `{ decision, result }`；结果与审计事件在同一事务落库                                                                                 | 403 非管理者；422 已取消；已关闭请求先过可见性校验再返回已存结果                                                                        |
-| GET    | `/api/decisions/:id/result`   | 可见即可访问                       | 无                                                                                                           | 200 `{ result, status }`                                                                                                                 | 403 开放阶段未开实时结果且非管理者；422 已取消                                                                                          |
-| GET    | `/api/decisions/:id/stream`   | 可见即可访问                       | 无                                                                                                           | SSE 流，见第 3 节                                                                                                                        | 403 不可见；429 订阅人数达上限（在写响应头之前返回 JSON 429）                                                                           |
-| GET    | `/api/decisions/:id/evidence` | 可见即可访问                       | 无                                                                                                           | 200 `{ evidence }`，结构见第 4 节                                                                                                        | 403 开放阶段未开实时结果且非管理者；422 已取消，凭据不可导出                                                                            |
-| POST   | `/api/decisions/:id/verify`   | 公开                               | `{ evidence }`                                                                                               | 200 `{ valid, recomputedHash, expectedHash, recomputedWinner, originalWinner, winnerMatches }`                                           | 400 凭据缺字段 / 选票数超 500 / 无法解析；429 复核限流（20 次/分钟/IP）                                                                 |
+| 方法   | 路径                          | 鉴权 / 角色                        | 请求体 / 参数                                                                                                | 成功响应                                                                                                                                 | 主要错误码与语义                                                                                                                                    |
+| ------ | ----------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/decisions`              | 登录可选                           | 查询 `spaceId`、`status`、`mine=1\|true`、`limit`                                                            | 200 `{ items: [Decision], nextCursor: null }`；可见范围：本人创建/参与、所属空间成员、链接可见决策                                       | —                                                                                                                                                   |
+| POST   | `/api/decisions`              | 登录                               | `{ title, description?, method, options, settings?, spaceId? }`；标题 2–80 字；描述 ≤400 字；`method` 见下表 | 201 `{ decision }`；创建者自动成为第一个参与者                                                                                           | 400 方法不支持 / 选项不合法；403 非空间成员挂入他人空间；429 创建限流（40 次/分钟/用户）                                                            |
+| GET    | `/api/decisions/:id`          | 可见即可访问                       | 路径 `id`                                                                                                    | 200 `{ decision }`；按当前身份填充 `myParticipant` / `myBallot` / `canManage`                                                            | 404 不存在；403 空间可见决策对非成员拒绝                                                                                                            |
+| PATCH  | `/api/decisions/:id`          | 管理者                             | `{ status: 'canceled' }` 或 `{ title?, description?, settings?, options? }`                                  | 200 `{ decision }`                                                                                                                       | 401 未登录；404 非管理者；422 已结束 / 已取消状态不可改；409 已有选票后不能改计票规则或选项；400 无修改内容                                         |
+| DELETE | `/api/decisions/:id`          | 管理者                             | 无                                                                                                           | 200 `{ ok: true }`；级联清理参与者与选票                                                                                                 | 401 未登录；404 非管理者                                                                                                                            |
+| POST   | `/api/decisions/:id/join`     | 可见即可访问                       | `{ name? }`（游客昵称，≤16 字）                                                                              | 200 `{ participant: { id, name, weight, hasVoted }, decision }`；已加入返回原记录                                                        | 422 决策已结束（closed）或已取消（canceled）；403 空间可见决策非成员 / 游客被禁；403 仅登录用户参与的决策拒绝游客；409 参与者人数已达上限（200 人） |
+| PUT    | `/api/decisions/:id/ballot`   | 可见即可访问                       | `{ payload }`，形状见 2.3.1                                                                                  | 200 `{ ballot: { participantId, payload, revision, updatedAt }, result, votedCount, participantCount }`；重复投票为覆盖，`revision` 递增 | 403 不可见；422 已结束 / 已取消；410 已过截止时间；409 `allowChange === false` 且已投票；400 选票不合法；429 投票限流（120 次/分钟/IP）             |
+| POST   | `/api/decisions/:id/close`    | 管理者；到点由读取路径惰性自动关闭 | 无                                                                                                           | 200 `{ decision, result }`；结果与审计事件在同一事务落库                                                                                 | 403 非管理者；422 已取消；已关闭请求先过可见性校验再返回已存结果                                                                                    |
+| GET    | `/api/decisions/:id/result`   | 可见即可访问                       | 无                                                                                                           | 200 `{ result, status }`                                                                                                                 | 403 开放阶段未开实时结果且非管理者；422 已取消                                                                                                      |
+| GET    | `/api/decisions/:id/stream`   | 可见即可访问                       | 无                                                                                                           | SSE 流，见第 3 节                                                                                                                        | 403 不可见；429 订阅人数达上限（在写响应头之前返回 JSON 429）                                                                                       |
+| GET    | `/api/decisions/:id/evidence` | 可见即可访问                       | 无                                                                                                           | 200 `{ evidence }`，结构见第 4 节                                                                                                        | 403 开放阶段未开实时结果且非管理者；422 已取消，凭据不可导出                                                                                        |
+| POST   | `/api/decisions/:id/verify`   | 公开                               | `{ evidence }`                                                                                               | 200 `{ valid, recomputedHash, expectedHash, recomputedWinner, originalWinner, winnerMatches }`                                           | 400 凭据缺字段 / 选票数超 500 / 无法解析；429 复核限流（20 次/分钟/IP）                                                                             |
 
 #### 2.3.1 选票 payload
 
@@ -348,35 +355,35 @@ payload 中一律使用 `optionId`，不使用 `label`。
 
 ### 2.4 公平分配
 
-| 方法   | 路径                  | 鉴权 / 角色 | 请求体 / 参数                                           | 成功响应                                                 | 主要错误码与语义                                                                                  |
-| ------ | --------------------- | ----------- | ------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| GET    | `/api/splits`         | 登录可选    | 无                                                      | 200 `{ items: [Split], nextCursor: null }`；未登录空列表 | —                                                                                                 |
-| POST   | `/api/splits`         | 登录        | `{ kind, title?, payload, spaceId? }`；`payload` 为对象 | 201 `{ split }`；服务端调用引擎计算并存入 `result`       | 400 类型不支持 / payload 非法 / 计算报错；403 非空间成员挂入他人空间；429 限流（30 次/分钟/用户） |
-| GET    | `/api/splits/:id`     | 创建者本人  | 路径 `id`                                               | 200 `{ split }`                                          | 404 不存在或非创建者                                                                              |
-| PATCH  | `/api/splits/:id`     | 创建者本人  | `{ title?, payload? }`；缺省沿用旧值并重算              | 200 `{ split }`                                          | 404 不存在或非创建者；400 计算报错                                                                |
-| DELETE | `/api/splits/:id`     | 创建者本人  | 无                                                      | 200 `{ ok: true }`                                       | 404 不存在或非创建者                                                                              |
-| POST   | `/api/splits/preview` | 公开        | `{ kind, payload }`                                     | 200 `{ result }`，只算不存                               | 400 类型不支持 / 计算报错；429 限流（30 次/分钟/IP）                                              |
+| 方法   | 路径                  | 鉴权 / 角色 | 请求体 / 参数                                                                   | 成功响应                                                 | 主要错误码与语义                                                                                  |
+| ------ | --------------------- | ----------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| GET    | `/api/splits`         | 登录可选    | 无                                                                              | 200 `{ items: [Split], nextCursor: null }`；未登录空列表 | —                                                                                                 |
+| POST   | `/api/splits`         | 登录        | `{ kind, title?, payload, spaceId? }`；`payload` 为对象                         | 201 `{ split }`；服务端调用引擎计算并存入 `result`       | 400 类型不支持 / payload 非法 / 计算报错；403 非空间成员挂入他人空间；429 限流（30 次/分钟/用户） |
+| GET    | `/api/splits/:id`     | 创建者本人  | 路径 `id`                                                                       | 200 `{ split }`                                          | 404 不存在或非创建者                                                                              |
+| PATCH  | `/api/splits/:id`     | 创建者本人  | `{ title?, payload? }`；`payload` 缺省沿用旧值重算；标题 ≤60 字，空标题保留原值 | 200 `{ split }`                                          | 404 不存在或非创建者；400 计算报错或标题越界                                                      |
+| DELETE | `/api/splits/:id`     | 创建者本人  | 无                                                                              | 200 `{ ok: true }`                                       | 404 不存在或非创建者                                                                              |
+| POST   | `/api/splits/preview` | 公开        | `{ kind, payload }`                                                             | 200 `{ result }`，只算不存                               | 400 类型不支持 / 计算报错；429 限流（30 次/分钟/IP）                                              |
 
 ### 2.5 排班
 
-| 方法   | 路径                       | 鉴权 / 角色 | 请求体 / 参数                                                           | 成功响应                                                    | 主要错误码与语义                                                         |
-| ------ | -------------------------- | ----------- | ----------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
-| GET    | `/api/schedules`           | 登录可选    | 无                                                                      | 200 `{ items: [Schedule], nextCursor: null }`；未登录空列表 | —                                                                        |
-| POST   | `/api/schedules`           | 登录        | `{ title?, payload, spaceId? }`；`payload` 含 `slots` 与 `members` 数组 | 201 `{ schedule }`；自动求解一次                            | 400 payload 非法 / 求解报错；403 非空间成员；429 限流（30 次/分钟/用户） |
-| GET    | `/api/schedules/:id`       | 创建者本人  | 路径 `id`                                                               | 200 `{ schedule }`                                          | 404 不存在或非创建者                                                     |
-| POST   | `/api/schedules/:id/solve` | 创建者本人  | `{ payload? }`；缺省沿用旧 payload 重算                                 | 200 `{ schedule }`                                          | 404 不存在或非创建者；400 求解报错                                       |
-| POST   | `/api/schedules/preview`   | 公开        | `{ payload }`                                                           | 200 `{ result }`，只算不存                                  | 400 求解报错；429 限流（30 次/分钟/IP）                                  |
-| DELETE | `/api/schedules/:id`       | 创建者本人  | 无                                                                      | 200 `{ ok: true }`                                          | 404 不存在或非创建者                                                     |
-| GET    | `/api/schedules/:id/ics`   | 创建者本人  | 路径 `id`                                                               | `text/calendar` 附件，每个班次生成一个 VEVENT               | 404 不存在或非创建者                                                     |
+| 方法   | 路径                     | 鉴权 / 角色 | 请求体 / 参数                                                                     | 成功响应                                                    | 主要错误码与语义                                                         |
+| ------ | ------------------------ | ----------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| GET    | `/api/schedules`         | 登录可选    | 无                                                                                | 200 `{ items: [Schedule], nextCursor: null }`；未登录空列表 | —                                                                        |
+| POST   | `/api/schedules`         | 登录        | `{ title?, payload, spaceId? }`；`payload` 含 `slots` 与 `members` 数组           | 201 `{ schedule }`；自动求解一次                            | 400 payload 非法 / 求解报错；403 非空间成员；429 限流（30 次/分钟/用户） |
+| GET    | `/api/schedules/:id`     | 创建者本人  | 路径 `id`                                                                         | 200 `{ schedule }`                                          | 404 不存在或非创建者                                                     |
+| PATCH  | `/api/schedules/:id`     | 创建者本人  | `{ title?, payload? }`；`payload` 缺省取库内原值重算；标题 ≤60 字，空标题保留原值 | 200 `{ schedule }`                                          | 404 不存在或非创建者；400 求解报错或标题越界                             |
+| POST   | `/api/schedules/preview` | 公开        | `{ payload }`                                                                     | 200 `{ result }`，只算不存                                  | 400 求解报错；429 限流（30 次/分钟/IP）                                  |
+| DELETE | `/api/schedules/:id`     | 创建者本人  | 无                                                                                | 200 `{ ok: true }`                                          | 404 不存在或非创建者                                                     |
+| GET    | `/api/schedules/:id/ics` | 创建者本人  | 路径 `id`                                                                         | `text/calendar` 附件，每个班次生成一个 VEVENT               | 404 不存在或非创建者                                                     |
 
 ### 2.6 个人工作台与账号
 
-| 方法   | 路径                | 鉴权 | 请求体 / 参数 | 成功响应                                                                                                                                                                      | 主要错误码与语义 |
-| ------ | ------------------- | ---- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| GET    | `/api/me/overview`  | 登录 | 无            | 200 `{ openDecisions, pendingDecisions, recentSpaces, stats: { decisionsCreated, votesCast, spaces, avgResolveHours }, activity: [{ id, kind, label, refType, refId, at }] }` | 401 未登录       |
-| GET    | `/api/me/decisions` | 登录 | 查询 `limit`  | 200 `{ items: [Decision], nextCursor: null }`；仅返回本人创建或参与的决策                                                                                                     | 401 未登录       |
-| POST   | `/api/me/export`    | 登录 | 无            | 200 本人全部数据导出：`exportedAt, profile, spaces, decisionsOwned, participations, ballots, splits, schedules, events`；不含口令散列与他人选票明细                           | 401 未登录       |
-| DELETE | `/api/me`           | 登录 | 无            | 200 `{ ok: true }`；事务内清理本人参与记录、选票、自建决策/分账/排班/空间、审计事件与会话，随后清 Cookie                                                                      | 401 未登录       |
+| 方法   | 路径                | 鉴权 | 请求体 / 参数 | 成功响应                                                                                                                                                                      | 主要错误码与语义                             |
+| ------ | ------------------- | ---- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| GET    | `/api/me/overview`  | 登录 | 无            | 200 `{ openDecisions, pendingDecisions, recentSpaces, stats: { decisionsCreated, votesCast, spaces, avgResolveHours }, activity: [{ id, kind, label, refType, refId, at }] }` | 401 未登录                                   |
+| GET    | `/api/me/decisions` | 登录 | 查询 `limit`  | 200 `{ items: [Decision], nextCursor: null }`；仅返回本人创建或参与的决策                                                                                                     | 401 未登录                                   |
+| POST   | `/api/me/export`    | 登录 | 无            | 200 本人全部数据导出：`exportedAt, profile, spaces, decisionsOwned, participations, ballots, splits, schedules, events`；不含口令散列与他人选票明细                           | 401 未登录；429 导出限流（10 次/60 秒/用户） |
+| DELETE | `/api/me`           | 登录 | 无            | 200 `{ ok: true }`；事务内清理本人参与记录、选票、自建决策/分账/排班/空间、审计事件与会话，随后清 Cookie                                                                      | 401 未登录；429 注销限流（3 次/60 秒/用户）  |
 
 ### 2.7 洞察与公共
 
@@ -385,8 +392,10 @@ payload 中一律使用 `optionId`，不使用 `label`。
 | GET  | `/api/insights/overview` | 公开 | 聚合值：`decisionsTotal, closedTotal, participantsTotal, ballotsTotal, optionsTotal, splitsTotal, schedulesTotal, medianResolveHours, methodMix: [{ method, label, count }], dailySeries: [{ date, count, ballots }], generatedAt` |
 | GET  | `/api/insights/showcase` | 公开 | 已结束、链接可见的样例摘要 `{ items: [{ id, title, method, methodLabel, voted, winnerLabel, participantCount, closedAt, explanation }] }`                                                                                          |
 | GET  | `/api/templates`         | 公开 | `{ items: [模板对象] }`                                                                                                                                                                                                            |
-| GET  | `/api/health`            | 公开 | `{ ok, version, uptime, db }`                                                                                                                                                                                                      |
+| GET  | `/api/health`            | 公开 | `{ ok, version, uptime, db }`；数据库探针失败返回 503 `{ ok: false, db: 'error', ... }`                                                                                                                                            |
 | GET  | `/api/meta`              | 公开 | `{ product, version, time }`                                                                                                                                                                                                       |
+| GET  | `/robots.txt`            | 公开 | 纯文本站点规则，Sitemap 地址为绝对地址                                                                                                                                                                                             |
+| GET  | `/sitemap.xml`           | 公开 | 公开路由清单，URL 为绝对地址                                                                                                                                                                                                       |
 
 ## 3. SSE 实时推送
 
@@ -473,6 +482,7 @@ payload 中一律使用 `optionId`，不使用 `label`。
 | 登录     | IP；IP+邮箱 | 20 次 / 60 秒；10 次 / 60 秒 |
 | 游客身份 | IP          | 60 次 / 60 秒                |
 | 空间加入 | IP          | 10 次 / 60 秒                |
+| 决策加入 | IP          | 20 次 / 60 秒                |
 | 创建决策 | 用户 ID     | 40 次 / 60 秒                |
 | 投票     | IP          | 120 次 / 60 秒               |
 | 复核     | IP          | 20 次 / 60 秒                |
@@ -480,9 +490,11 @@ payload 中一律使用 `optionId`，不使用 `label`。
 | 分账预览 | IP          | 30 次 / 60 秒                |
 | 排班提交 | 用户 ID     | 30 次 / 60 秒                |
 | 排班预览 | IP          | 30 次 / 60 秒                |
+| 本人导出 | 用户 ID     | 10 次 / 60 秒                |
+| 账号注销 | 用户 ID     | 3 次 / 60 秒                 |
 | SSE 订阅 | 决策频道    | 100 连接 / 频道              |
 
-请求体大小上限 512 KB，超出 413。
+单决策参与者上限 200 人，超出返回 409 `CONFLICT`。请求体大小上限 512 KB，超出 413。
 
 ## 7. 非目标（当前后端未实现的能力）
 

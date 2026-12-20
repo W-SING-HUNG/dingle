@@ -40,8 +40,8 @@ export function ScheduleResultView({ draft, result }: { draft: SchedDraft; resul
     <div className="stack-5">
       {!result.feasible && (
         <div className="tl-callout" role="alert">
-          <strong>这个班表排不出来。</strong>
-          下面列出了没排满的时段和违反的约束，调整成员可用性、人数或班次上限后再试。
+          <strong>当前条件下无法排出排班表。</strong>
+          请调整成员可用性或各时间段需求人数；可减少连续班次约束、放宽成员不可用时段，或降低各时间段需求人数后重试。
         </div>
       )}
       <div className="row-between wrap">
@@ -49,7 +49,7 @@ export function ScheduleResultView({ draft, result }: { draft: SchedDraft; resul
           <ScoreRing score={fairness.score ?? 0} sub={fairness.verdict || '—'} size={88} />
           <div className="stack-1">
             <div className="tl-panel__hint">负载区间</div>
-            <div className="num" style={{ fontWeight: 700 }}>
+            <div className="num tl-num--strong">
               {fairness.minLoad ?? 0} – {fairness.maxLoad ?? 0} 班
             </div>
             <div className="tl-panel__hint">班次标准差 {fairness.stdev ?? 0}</div>
@@ -67,9 +67,7 @@ export function ScheduleResultView({ draft, result }: { draft: SchedDraft; resul
       </div>
 
       <div>
-        <div className="tl-panel__title" style={{ marginBottom: 'var(--s-3)' }}>
-          班表
-        </div>
+        <div className="tl-panel__title tl-panel__title--mb3">班表</div>
         <div className="tl-schedule">
           {assignments.map((a) => {
             const slot = draft.slots.find((s) => s.id === a.slotId);
@@ -96,9 +94,7 @@ export function ScheduleResultView({ draft, result }: { draft: SchedDraft; resul
       </div>
 
       <div>
-        <div className="tl-panel__title" style={{ marginBottom: 'var(--s-2)' }}>
-          每人负载
-        </div>
+        <div className="tl-panel__title tl-panel__title--mb2">每人负载</div>
         <div className="stack-1">
           {loads.map((l) => {
             const m = draft.members.find((x) => x.id === l.memberId);
@@ -133,9 +129,7 @@ export function ScheduleResultView({ draft, result }: { draft: SchedDraft; resul
 
       {(violations.length > 0 || unmet.length > 0) && (
         <div>
-          <div className="tl-panel__title" style={{ marginBottom: 'var(--s-2)' }}>
-            约束与缺口
-          </div>
+          <div className="tl-panel__title tl-panel__title--mb2">约束与缺口</div>
           <div className="tl-violations">
             {unmet.map((u, i) => (
               <div className="tl-violation tl-violation--unmet" key={`u-${i}`}>

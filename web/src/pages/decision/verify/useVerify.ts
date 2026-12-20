@@ -1,6 +1,6 @@
 /**
  * 复核页状态控制器：文本 / 凭据 / 结果 / 错误 / 读取态，
- * 校验动作、示例载入、文件读取、清空与凭据下载。
+ * 复核提交、示例载入、文件读取、清空与凭据下载。
  */
 import { useEffect, useRef, useState } from 'react';
 import { api, errorText } from '../../../lib/api';

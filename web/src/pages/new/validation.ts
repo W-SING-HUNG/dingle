@@ -19,9 +19,9 @@ export function validateDraft(draft: Draft, step: number): DraftErrors {
     } else {
       const labels = draft.options.map((o) => o.label.trim());
       if (labels.some((l) => !l)) {
-        errs.options = '还有选项没填名称';
+        errs.options = '选项名称未填写';
       } else if (new Set(labels).size !== labels.length) {
-        errs.options = '选项名称重复了';
+        errs.options = '选项名称重复';
       }
     }
   }

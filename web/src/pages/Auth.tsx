@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '../lib/api';
 import { useSession, type User } from '../lib/session';
 import { Link, navigate, useLocation } from '../lib/router';
@@ -31,6 +31,7 @@ export default function Auth() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement>(null);
 
   const submitAction = useAction(
     async () => {
@@ -76,7 +77,14 @@ export default function Auth() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!validate()) return;
+    if (!validate()) {
+      // 待错误文案渲染后，把焦点移到第一个无效控件
+      window.setTimeout(() => {
+        const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        first?.focus();
+      }, 0);
+      return;
+    }
     void submitAction.run();
   };
 
@@ -97,7 +105,7 @@ export default function Auth() {
           </div>
 
           <Card className="auth-card">
-            <form onSubmit={submit} className="stack-4" noValidate>
+            <form ref={formRef} onSubmit={submit} className="stack-4" noValidate>
               {error ? (
                 <div className="auth-error" role="alert">
                   <Icon name="alert" size={15} />
@@ -218,15 +226,15 @@ export default function Auth() {
         <aside className="auth-aside">
           <div className="stack-5">
             <div>
-              <div className="eyebrow">注册之后多出来什么</div>
-              <h3 style={{ fontSize: 'var(--t-xl)', marginTop: 8 }}>能发起，也能管理</h3>
+              <div className="eyebrow">注册后可用功能</div>
+              <h2 style={{ fontSize: 'var(--t-xl)', marginTop: 8 }}>发起决策并管理空间</h2>
             </div>
             <ul className="auth-bullets">
               {[
                 {
                   icon: 'users' as const,
                   t: '空间与历史',
-                  d: '空间内的决策、分账与排班记录集中留存，无需翻查聊天记录'
+                  d: '空间内的决策、分配与排班记录集中留存，无需翻查聊天记录'
                 },
                 { icon: 'eye' as const, t: '参与进度', d: '查看参与率与待投票成员' },
                 { icon: 'shield' as const, t: '结果凭据', d: '导出带完整性哈希的 JSON 凭据，可独立重算复核' }

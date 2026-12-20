@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { Button, Icon } from '../../ui';
-import type { BallotDraft } from './ballot';
+import type { BallotDraft, DraftPatch } from './ballot';
 import { moveItem, pickDraft, toggleSet } from './ballot';
 import {
   ApprovalPanel,
@@ -19,7 +19,7 @@ import type { DecisionDTO } from './types';
 interface VoteFormProps {
   decision: DecisionDTO;
   draft: BallotDraft;
-  onPatch: (p: Partial<BallotDraft>) => void;
+  onPatch: (p: DraftPatch) => void;
   onVote: () => void;
   pending: boolean;
   error: string | null;

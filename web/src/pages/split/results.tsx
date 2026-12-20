@@ -92,11 +92,11 @@ function AssignResultView({ result }: { result: AssignResult }) {
         <div className="tl-panel__title">分配结果</div>
         {result.envyFree ? (
           <Badge tone="jade" icon="check">
-            满足 envy-free
+            零眼红（envy-free）
           </Badge>
         ) : (
           <Badge tone="brand" icon="alert">
-            存在羡慕
+            存在眼红
           </Badge>
         )}
       </div>

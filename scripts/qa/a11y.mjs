@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 可访问性扫描：用 axe-core（WCAG 2.1 A/AA 标签）在真实 Chromium 里跑每条主要路由。
+ * 可访问性扫描：用 axe-core（WCAG 2.2 A/AA 标签，兼容 2.0/2.1）在真实 Chromium 里跑每条主要路由。
  * 用法：QA_BASE_URL=http://127.0.0.1:8977 node scripts/qa/a11y.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ async function scan(route, width, authed) {
   await sleep(300);
   await page.evaluate(axeSource);
   const res = await page.evaluate(
-    `axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa'] }, resultTypes: ['violations'] }).then(r => r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 4).map(n => ({ target: n.target.join(' '), summary: (n.failureSummary || '').split('\\n').slice(0, 2).join(' ') })), count: v.nodes.length })))`
+    `axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa'] }, resultTypes: ['violations'] }).then(r => r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 4).map(n => ({ target: n.target.join(' '), summary: (n.failureSummary || '').split('\\n').slice(0, 2).join(' '), html: (n.html || '').slice(0, 220) })), count: v.nodes.length })))`
   );
   rows.push({ route, width, auth: authed, violations: res });
 }
@@ -98,5 +98,10 @@ for (const [id, info] of Object.entries(byRule)) {
     `  - [${info.impact || 'n/a'}] ${id}: ${info.count} 处 — ${info.help}（${[...new Set(info.pages)].slice(0, 6).join(', ')}）`
   );
 }
-const serious = Object.values(byRule).filter((v) => v.impact === 'serious' || v.impact === 'critical');
-if (serious.length) process.exitCode = 1;
+// 阻断门槛：serious / critical；moderate / minor 仅记录到扫描输出，不阻断验收。
+const blocking = Object.values(byRule).filter((v) => v.impact === 'serious' || v.impact === 'critical');
+const advisory = Object.values(byRule).filter((v) => v.impact === 'moderate' || v.impact === 'minor');
+if (advisory.length) {
+  console.log(`  非阻断建议（moderate/minor，需人工复核）：${advisory.length} 条规则`);
+}
+if (blocking.length) process.exitCode = 1;

@@ -3,8 +3,8 @@
  * 仅在决策 id 变化时复位草稿；SSE 计数推送不会冲掉正在填写的内容。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BallotDraft } from './ballot';
-import { initDraft } from './ballot';
+import type { BallotDraft, DraftPatch } from './ballot';
+import { initDraft, patchDraft } from './ballot';
 import type { DecisionDTO } from './types';
 
 export function useBallotController(decision: DecisionDTO | null) {
@@ -27,8 +27,8 @@ export function useBallotController(decision: DecisionDTO | null) {
     setVoteError(null);
   }, [decision]);
 
-  const patch = useCallback((p: Partial<BallotDraft>) => {
-    setDraftState((d) => (d ? ({ ...d, ...p } as BallotDraft) : d));
+  const patch = useCallback((p: DraftPatch) => {
+    setDraftState((d) => (d ? patchDraft(d, p) : d));
     setVoteError(null);
   }, []);
 

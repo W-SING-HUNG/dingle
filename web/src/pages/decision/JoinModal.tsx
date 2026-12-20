@@ -30,7 +30,7 @@ export function JoinModal({
           aria-label="昵称"
           value={name}
           maxLength={16}
-          placeholder="比如：阿航"
+          placeholder="比如：昵称"
           onChange={(e) => onNameChange(e.target.value)}
         />
       </Field>

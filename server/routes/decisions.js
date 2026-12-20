@@ -3,14 +3,15 @@
  */
 import { get, run, tx, logEvent } from '../db.js';
 import {
+  HttpError,
   bad,
+  cleanText,
   conflict,
   forbidden,
   invalidState,
   notFound,
   rateLimit,
   unauthorized,
-  HttpError,
   safeJsonParse
 } from '../http.js';
 import { tally, validateBallot } from '../engine/rank.js';
@@ -41,16 +42,16 @@ function requireUser(ctx) {
   return ctx.user;
 }
 
-/** 管理者校验：未登录给 401，已登录但无权按 404 隐藏资源存在性 */
+/** 管理者校验：未登录返回 401，已登录但无权按 404 隐藏资源存在性。 */
 function requireManage(ctx, row) {
   if (!canManageDecision(ctx, row)) {
     if (!ctx.user) throw unauthorized('请先登录');
-    throw notFound('这个决策不存在，或已被删除');
+    throw notFound('该决策不存在或已被删除');
   }
 }
 
 function cleanTitle(v) {
-  const title = String(v || '').trim();
+  const title = cleanText(v).trim();
   if (title.length < 2) throw bad('标题至少 2 个字');
   if (title.length > 80) throw bad('标题最多 80 个字');
   return title;
@@ -72,18 +73,18 @@ export function register(router) {
   router.post('/api/decisions', (ctx) => {
     const user = requireUser(ctx);
     if (!rateLimit(`mkdec:${user.id}`, 40, 60_000)) {
-      throw new HttpError(429, 'RATE_LIMITED', '创建太频繁，缓一下');
+      throw new HttpError(429, 'RATE_LIMITED', '创建过于频繁，请稍后再试');
     }
     const method = String(ctx.body.method || 'single_choice');
     if (!isMethod(method)) throw bad('不支持的投票方式');
     const title = cleanTitle(ctx.body.title);
-    const description = String(ctx.body.description || '').slice(0, 400);
+    const description = cleanText(ctx.body.description, { multiline: true }).slice(0, 400);
     const options = normalizeOptions(ctx.body.options, method);
     const spaceId = ctx.body.spaceId ? String(ctx.body.spaceId) : null;
     if (spaceId) assertMember(spaceId, user.id);
 
     const settings = normalizeSettings(ctx.body.settings, method);
-    // 默认对"拿到链接的人"开放：宿舍/社团场景下不该强迫所有人先注册再加入空间
+    // 默认对持有链接的人开放：无空间归属时不强制先注册再加入空间。
     if (!ctx.body.settings?.visibility) {
       settings.visibility = 'link';
     }
@@ -108,7 +109,7 @@ export function register(router) {
         settings.deadline,
         now
       );
-      // 创建者自动成为第一个参与者
+      // 创建者自动成为首位参与者。
       run(
         'INSERT INTO participants (id, decision_id, user_id, guest_key, name, weight, joined_at) VALUES (?, ?, ?, NULL, ?, 1, ?)',
         globalThis.crypto.randomUUID(),
@@ -132,7 +133,7 @@ export function register(router) {
   /* ------------------------------ 详情 ------------------------------ */
   router.get('/api/decisions/:id', (ctx) => {
     const row = maybeAutoClose(loadDecisionRow(ctx.params.id));
-    if (!canViewDecision(ctx, row)) throw forbidden('这个决策只对空间成员开放');
+    if (!canViewDecision(ctx, row)) throw forbidden('该决策仅空间成员可见');
     ctx.json(200, { decision: decisionDto(ctx, row) });
   });
 
@@ -141,7 +142,7 @@ export function register(router) {
     const row = loadDecisionRow(ctx.params.id);
     requireManage(ctx, row);
     if (ctx.body.status === 'canceled') {
-      if (row.status === 'closed') throw invalidState('已经结束的决策不能取消');
+      if (row.status === 'closed') throw invalidState('已结束的决策不可取消');
       run(
         'UPDATE decisions SET status = ?, canceled_at = ? WHERE id = ?',
         'canceled',
@@ -152,7 +153,7 @@ export function register(router) {
       ctx.json(200, { decision: decisionDto(ctx, loadDecisionRow(row.id)) });
       return;
     }
-    if (row.status !== 'open') throw invalidState('已结束的决策不能再改');
+    if (row.status !== 'open') throw invalidState('已结束的决策不可修改');
 
     const sets = [];
     const params = [];
@@ -163,22 +164,22 @@ export function register(router) {
     }
     if (ctx.body.description !== undefined) {
       sets.push('description = ?');
-      params.push(String(ctx.body.description).slice(0, 400));
+      params.push(cleanText(ctx.body.description, { multiline: true }).slice(0, 400));
     }
     if (ctx.body.settings !== undefined) {
-      // 已有选票后，影响计票口径 / 身份 / 可见性的整块设置锁定，只允许改标题 / 描述
-      if (voted > 0) throw conflict('已有选票，不能再修改计票规则');
+      // 已有选票后，影响计票口径 / 身份 / 可见性的设置锁定，仅允许修改标题 / 描述。
+      if (voted > 0) throw conflict('已有选票，不可修改计票规则');
       const settings = normalizeSettings(ctx.body.settings, row.method);
       sets.push('settings_json = ?', 'deadline = ?');
       params.push(JSON.stringify(settings), settings.deadline);
     }
     if (ctx.body.options !== undefined) {
-      if (voted > 0) throw conflict('已经有人投票，不能再改选项');
+      if (voted > 0) throw conflict('已有选票，不可修改选项');
       const options = normalizeOptions(ctx.body.options, row.method);
       sets.push('options_json = ?');
       params.push(JSON.stringify(options));
     }
-    if (!sets.length) throw bad('没有要修改的内容');
+    if (!sets.length) throw bad('未提供可修改的内容');
     params.push(row.id);
     run(`UPDATE decisions SET ${sets.join(', ')} WHERE id = ?`, ...params);
     ctx.json(200, { decision: decisionDto(ctx, loadDecisionRow(row.id)) });
@@ -194,11 +195,14 @@ export function register(router) {
 
   /* ------------------------------ 加入 ------------------------------ */
   router.post('/api/decisions/:id/join', (ctx) => {
+    if (!rateLimit(`join:${ctx.ip}`, 20, 60_000)) {
+      throw new HttpError(429, 'RATE_LIMITED', '加入过于频繁，请稍后再试');
+    }
     const row = loadDecisionRow(ctx.params.id);
-    // 与投票口径一致：已结束 / 已取消的决策不再接受新参与者，状态码 422。
-    if (row.status === 'closed') throw invalidState('这个决策已经结束了');
-    if (row.status === 'canceled') throw invalidState('这个决策已被取消');
-    if (!canViewDecision(ctx, row)) throw forbidden('这个决策只对空间成员开放');
+    // 与投票口径一致：已结束 / 已取消的决策拒绝新参与者，返回 422。
+    if (row.status === 'closed') throw invalidState('该决策已结束');
+    if (row.status === 'canceled') throw invalidState('该决策已被取消');
+    if (!canViewDecision(ctx, row)) throw forbidden('该决策仅空间成员可见');
     const name = ctx.body?.name ? cleanName(ctx.body.name, '昵称') : undefined;
     const wasNew = !findMyParticipant(ctx, row.id);
     const participant = ensureParticipant(ctx, row, name);
@@ -226,9 +230,9 @@ export function register(router) {
   router.put('/api/decisions/:id/ballot', (ctx) => {
     const row = loadDecisionRow(ctx.params.id);
     if (!rateLimit(`vote:${ctx.ip}`, 120, 60_000)) {
-      throw new HttpError(429, 'RATE_LIMITED', '提交过于频繁');
+      throw new HttpError(429, 'RATE_LIMITED', '提交过于频繁，请稍后再试');
     }
-    if (!canViewDecision(ctx, row)) throw forbidden('这个决策只对空间成员开放');
+    if (!canViewDecision(ctx, row)) throw forbidden('该决策仅空间成员可见');
     ensureOpen(row);
     const settings = safeJsonParse(row.settings_json, {});
     const options = safeJsonParse(row.options_json, []);
@@ -239,7 +243,7 @@ export function register(router) {
       participant.id
     );
     if (existing && settings.allowChange === false) {
-      throw conflict('这个决策不允许改票，你已经投过了');
+      throw conflict('该决策不允许改票，已提交过选票');
     }
     const payload = ctx.body.payload;
     const check = validateBallot(row.method, options, payload, {
@@ -247,7 +251,7 @@ export function register(router) {
     });
     if (!check.ok) throw bad(check.error || '投票内容不合法');
     const now = new Date().toISOString();
-    // UPSERT：并发首票撞唯一约束时也走覆盖分支，不会抛 500；重复投票是覆盖而非追加
+    // UPSERT：并发首票撞唯一约束时走覆盖分支，不抛 500；重复投票为覆盖而非追加。
     run(
       `INSERT INTO ballots (id, decision_id, participant_id, payload_json, revision, created_at, updated_at)
        VALUES (?, ?, ?, ?, 1, ?, ?)
@@ -307,17 +311,17 @@ export function register(router) {
   router.post('/api/decisions/:id/close', (ctx) => {
     const row = maybeAutoClose(loadDecisionRow(ctx.params.id));
     if (row.status === 'closed') {
-      // 已关闭的早返回分支同样要过可见性校验，避免空间可见决策经此接口泄露给非成员
-      if (!canViewDecision(ctx, row)) throw forbidden('这个决策只对空间成员开放');
+      // 已关闭的早返回分支同样过可见性校验，避免空间可见决策经此接口泄露给非成员。
+      if (!canViewDecision(ctx, row)) throw forbidden('该决策仅空间成员可见');
       ctx.json(200, {
         decision: decisionDto(ctx, row),
         result: safeJsonParse(row.result_json, null)
       });
       return;
     }
-    if (row.status === 'canceled') throw invalidState('这个决策已被取消');
-    if (!canManageDecision(ctx, row)) throw forbidden('只有创建者能提前结束');
-    // 计算结果 + 落库 + 审计事件放在同一事务；UPDATE 带状态守卫，并发关闭只有一方生效，
+    if (row.status === 'canceled') throw invalidState('该决策已被取消');
+    if (!canManageDecision(ctx, row)) throw forbidden('仅创建者可提前结束');
+    // 计算结果、落库与审计事件放在同一事务；UPDATE 带状态守卫，并发关闭只有一方生效；
     // 事务内重算结果，避免计算与落库之间的选票串入导致结果陈旧。
     const outcome = tx(() => {
       const fresh = loadDecisionRow(row.id);
@@ -345,12 +349,12 @@ export function register(router) {
   /* ------------------------------ 结果 ------------------------------ */
   router.get('/api/decisions/:id/result', (ctx) => {
     const row = maybeAutoClose(loadDecisionRow(ctx.params.id));
-    if (!canViewDecision(ctx, row)) throw forbidden('这个决策只对空间成员开放');
+    if (!canViewDecision(ctx, row)) throw forbidden('该决策仅空间成员可见');
     const settings = safeJsonParse(row.settings_json, {});
     if (row.status === 'open' && !settings.liveResult && !canManageDecision(ctx, row)) {
-      throw forbidden('结果暂不公开，等决策结束后再看');
+      throw forbidden('结果暂不公开，决策结束后可查看');
     }
-    if (row.status === 'canceled') throw invalidState('这个决策已被取消');
+    if (row.status === 'canceled') throw invalidState('该决策已被取消');
     const result =
       row.status === 'closed' && row.result_json ? safeJsonParse(row.result_json, null) : computeResult(row);
     ctx.json(200, { result, status: row.status });
@@ -359,7 +363,7 @@ export function register(router) {
   /* ------------------------------ 实时推送 ------------------------------ */
   router.get('/api/decisions/:id/stream', (ctx) => {
     const row = loadDecisionRow(ctx.params.id);
-    if (!canViewDecision(ctx, row)) throw forbidden('这个决策只对空间成员开放');
+    if (!canViewDecision(ctx, row)) throw forbidden('该决策仅空间成员可见');
     const participants = participantsOf(row.id).length;
     const ballots = ballotsOf(row.id).length;
     subscribe(ctx, row.id, {
@@ -376,12 +380,12 @@ export function register(router) {
   /* ------------------------------ 凭据导出与复核 ------------------------------ */
   router.get('/api/decisions/:id/evidence', (ctx) => {
     const row = loadDecisionRow(ctx.params.id);
-    if (!canViewDecision(ctx, row)) throw forbidden('这个决策只对空间成员开放');
-    if (row.status === 'canceled') throw invalidState('这个决策已被取消，凭据不可导出');
+    if (!canViewDecision(ctx, row)) throw forbidden('该决策仅空间成员可见');
+    if (row.status === 'canceled') throw invalidState('该决策已被取消，凭据不可导出');
     const settings = safeJsonParse(row.settings_json, {});
-    // 与结果接口同一道门槛：未公开实时结果的开放决策，非管理者不能提前拿到选票明细
+    // 与结果接口同一道门槛：未公开实时结果的开放决策，非管理者不能提前拿到选票明细。
     if (row.status === 'open' && !settings.liveResult && !canManageDecision(ctx, row)) {
-      throw forbidden('结果暂不公开，等决策结束后再导出凭据');
+      throw forbidden('结果暂不公开，决策结束后可导出凭据');
     }
     const result =
       row.status === 'closed' && row.result_json ? safeJsonParse(row.result_json, null) : computeResult(row);
@@ -403,14 +407,15 @@ export function register(router) {
 
   router.post('/api/decisions/:id/verify', (ctx) => {
     if (!rateLimit(`verify:${ctx.ip}`, 20, 60_000)) {
-      throw new HttpError(429, 'RATE_LIMITED', '复核请求太频繁');
+      throw new HttpError(429, 'RATE_LIMITED', '复核请求过于频繁，请稍后再试');
     }
     const evidence = ctx.body?.evidence;
     if (!evidence || typeof evidence !== 'object') throw bad('请提供凭据 JSON');
     const { decisionId, method, options, ballots, settings } = evidence;
     if (!decisionId || !method || !Array.isArray(options) || !Array.isArray(ballots)) {
-      throw bad('凭据格式不对，缺少必要字段');
+      throw bad('凭据格式不正确，缺少必要字段');
     }
+    // 凭据选票数量上限 500，超出拒绝复核。
     if (ballots.length > 500) throw bad('凭据包含的选票数量超出限制');
     let recomputed;
     try {

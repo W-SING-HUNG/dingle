@@ -37,6 +37,11 @@ export const DEADLINE_HOURS: Record<Exclude<DeadlineMode, 'none' | 'custom'>, nu
 export const MIN_OPTIONS = (method: Method): number => (method === 'ranking' ? 3 : 2);
 export const MAX_OPTIONS = 12;
 
+/**
+ * 按投票方法生成最小数量的空白选项集。
+ * @param {Method} method 投票方法
+ * @returns {EditorOption[]} 空白选项
+ */
 export function emptyOptions(method: Method): EditorOption[] {
   return Array.from({ length: MIN_OPTIONS(method) }, (_, i) => ({
     id: `o${i + 1}`,
@@ -45,6 +50,10 @@ export function emptyOptions(method: Method): EditorOption[] {
   }));
 }
 
+/**
+ * 返回新建决策的默认草稿初值。
+ * @returns {Draft} 默认草稿
+ */
 export function defaultDraft(): Draft {
   return {
     title: '',
@@ -87,6 +96,10 @@ export function readDraft(): Draft {
   }
 }
 
+/**
+ * 把草稿写入 localStorage；存储不可用时静默忽略，不影响提交。
+ * @param {Draft} draft 当前草稿
+ */
 export function persistDraft(draft: Draft): void {
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
@@ -95,6 +108,9 @@ export function persistDraft(draft: Draft): void {
   }
 }
 
+/**
+ * 清除 localStorage 中的草稿；存储不可用时静默忽略。
+ */
 export function clearDraft(): void {
   try {
     localStorage.removeItem(DRAFT_KEY);

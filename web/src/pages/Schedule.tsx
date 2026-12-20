@@ -1,15 +1,14 @@
 /**
  * 排班：成员 / 时间段 / 可用性矩阵 → 求解预览，输出班表、负载、违规与建议。
- * 编辑器、结果视图、草稿纯函数见 pages/schedule/。
+ * 编排逻辑（已存方案读取、防抖预览、保存、错误态）见 pages/usePlanEditor；域内纯函数见 pages/schedule/。
  */
-import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../lib/router';
-import { api, errorText, fetchBlob, isAbortError } from '../lib/api';
+import { errorText, fetchBlob } from '../lib/api';
 import { downloadBlob } from '../lib/download';
 import { fmtDateTime } from '../lib/format';
 import { toast } from '../lib/toast';
-import { useAction, useDocTitle } from '../lib/hooks';
-import { Button, EmptyState, Skeleton } from '../ui';
+import { useAction } from '../lib/hooks';
+import { Button, EmptyState, Icon, Skeleton } from '../ui';
 import './tools.css';
 
 import { buildPayload, draftFromPayload, emptyDraft, sampleDraft, validateDraft } from './schedule/draft';
@@ -17,122 +16,49 @@ import { ScheduleEditor } from './schedule/ScheduleEditor';
 import { EditorToolbar } from './schedule/EditorToolbar';
 import { ResultPanel } from './schedule/ResultPanel';
 import { ReadOnlyView } from './schedule/ReadOnlyView';
+import { usePlanEditor } from './usePlanEditor';
 import type { ScheduleDTO, SchedDraft, SchedResult } from './schedule/types';
 
-const PREVIEW_DELAY = 500;
-
 export default function Schedule({ id }: { id?: string }) {
-  const [title, setTitle] = useState('');
-  const [draft, setDraft] = useState<SchedDraft>(() => emptyDraft());
-  const [result, setResult] = useState<SchedResult | null>(null);
-  const [previewing, setPreviewing] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [mode, setMode] = useState<'edit' | 'view'>('edit');
-  const [meta, setMeta] = useState<ScheduleDTO | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(Boolean(id));
-  const [reloadSeq, setReloadSeq] = useState(0);
-  const seqRef = useRef(0);
-  useDocTitle(title.trim() || '排班');
-
-  /* 按 id 读取已保存排班，进入只读态 */
-  useEffect(() => {
-    if (!id) return;
-    let alive = true;
-    setLoading(true);
-    setLoadError(null);
-    api
-      .get<{ schedule: ScheduleDTO }>(`/api/schedules/${id}`)
-      .then((r) => {
-        if (!alive) return;
-        const sp = r.schedule;
-        setMeta(sp);
-        setTitle(sp.title);
-        setResult(sp.result);
-        setDraft(draftFromPayload(sp.payload));
-        setMode('view');
-        setPreviewing(false);
-        setErr(null);
-      })
-      .catch((e) => {
-        if (alive) setLoadError(errorText(e));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [id, reloadSeq]);
-
-  /* 实时求解预览：防抖 + 序号守卫；中止静默，失败清空旧结果避免误用；草稿未填齐时静默不请求 */
-  useEffect(() => {
-    if (mode !== 'edit' || loadError) {
-      setPreviewing(false);
-      return;
-    }
-    if (validateDraft(draft)) {
-      setResult(null);
-      setErr(null);
-      setPreviewing(false);
-      return;
-    }
-    const controller = new AbortController();
-    const seq = ++seqRef.current;
-    setPreviewing(true);
-    const timer = window.setTimeout(async () => {
-      try {
-        const payload = buildPayload(draft);
-        const res = await api.post<{ result: SchedResult }>(
-          '/api/schedules/preview',
-          { payload },
-          { signal: controller.signal }
-        );
-        if (seqRef.current !== seq) return;
-        setResult(res.result);
-        setErr(null);
-      } catch (e) {
-        if (isAbortError(e)) return;
-        if (seqRef.current !== seq) return;
-        setResult(null);
-        setErr(errorText(e));
-      } finally {
-        if (seqRef.current === seq) setPreviewing(false);
-      }
-    }, PREVIEW_DELAY);
-    return () => {
-      seqRef.current += 1;
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [draft, mode, loadError]);
-
-  const { run, pending } = useAction(
-    async () => {
-      if (loadError) return;
-      const invalid = validateDraft(draft);
-      if (invalid) throw new Error(invalid);
-      const payload = buildPayload(draft);
-      const finalTitle = title.trim() || '未命名排班';
-      if (id) {
-        const r = await api.post<{ schedule: ScheduleDTO }>(`/api/schedules/${id}/solve`, {
-          payload
-        });
-        setMeta(r.schedule);
-        setResult(r.schedule.result);
-      } else {
-        const r = await api.post<{ schedule: ScheduleDTO }>('/api/schedules', {
-          title: finalTitle,
-          payload
-        });
-        navigate(`/schedule/${r.schedule.id}`);
-      }
-    },
-    {
-      onSuccess: () => toast.success(id ? '排班已更新' : '排班已保存'),
-      onError: (e) => toast.error(errorText(e))
-    }
-  );
+  const {
+    title,
+    setTitle,
+    draft,
+    setDraft,
+    patchDraft,
+    result,
+    previewing,
+    err,
+    mode,
+    setMode,
+    meta,
+    loadError,
+    loading,
+    reload,
+    invalid,
+    save: { run, pending }
+  } = usePlanEditor<SchedDraft, ScheduleDTO, SchedResult>(id, {
+    emptyDraft,
+    validate: validateDraft,
+    buildPayload,
+    previewPath: '/api/schedules/preview',
+    previewBody: (payload) => ({ payload }),
+    createPath: '/api/schedules',
+    createBody: (titleValue, payload) => ({ title: titleValue, payload }),
+    updatePath: (sid) => `/api/schedules/${sid}`,
+    updateBody: (titleValue, payload) => ({ title: titleValue, payload }),
+    dtoOf: (body) => (body as { schedule: ScheduleDTO }).schedule,
+    titleOf: (metaValue) => metaValue.title,
+    draftFromMeta: (metaValue) => draftFromPayload(metaValue.payload),
+    resultOfMeta: (metaValue) => metaValue.result,
+    resultOfPreview: (res) => (res as { result: SchedResult }).result,
+    titleFallback: '未命名排班',
+    previewDelay: 500,
+    docTitleFallback: '排班',
+    savedMessage: '排班已保存',
+    updatedMessage: '排班已更新',
+    createRoute: (metaValue) => `/schedule/${metaValue.id}`
+  });
 
   const { run: exportIcs, pending: icsPending } = useAction(
     async () => {
@@ -142,14 +68,6 @@ export default function Schedule({ id }: { id?: string }) {
     },
     { onError: (e) => toast.error(errorText(e)) }
   );
-
-  const patchDraft = (fn: (d: SchedDraft) => void) => {
-    setDraft((prev) => {
-      const next = structuredClone(prev);
-      fn(next);
-      return next;
-    });
-  };
 
   if (loadError) {
     return (
@@ -163,7 +81,7 @@ export default function Schedule({ id }: { id?: string }) {
               <Button variant="secondary" icon="arrow-left" onClick={() => navigate('/schedule')}>
                 返回排班列表
               </Button>
-              <Button variant="primary" icon="refresh" onClick={() => setReloadSeq((n) => n + 1)}>
+              <Button variant="primary" icon="refresh" onClick={reload}>
                 重试
               </Button>
             </div>
@@ -188,7 +106,7 @@ export default function Schedule({ id }: { id?: string }) {
     <div className="page tl-page">
       <div className="tl-head">
         <div className="grow">
-          <div className="eyebrow">排班 · SCHEDULE</div>
+          <div className="eyebrow">排班</div>
           <h1>{mode === 'view' ? meta?.title || '排班' : '排班'}</h1>
           <p className="tl-sub">
             {mode === 'view' && meta?.createdAt
@@ -239,7 +157,13 @@ export default function Schedule({ id }: { id?: string }) {
 
       {mode === 'edit' && (
         <div className="row row-2 tl-footer">
-          <Button variant="primary" icon="check" loading={pending} onClick={run}>
+          {invalid && (
+            <div className="tl-form-err" role="alert" aria-live="assertive">
+              <Icon name="alert" size={13} />
+              {invalid}
+            </div>
+          )}
+          <Button variant="primary" icon="check" loading={pending} disabled={Boolean(invalid)} onClick={run}>
             {id ? '保存修改' : '保存排班'}
           </Button>
         </div>

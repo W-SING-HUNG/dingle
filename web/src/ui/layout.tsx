@@ -1,7 +1,7 @@
 /**
  * UI Kit — 版式与展示组件
  */
-import { useRef, type ComponentPropsWithoutRef, type ElementType, type ReactNode } from 'react';
+import { useId, useRef, type ComponentPropsWithoutRef, type ElementType, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 import { Button } from './core';
 import { avatarColor, initials } from '../lib/format';
@@ -140,14 +140,22 @@ export function Tabs<T extends string>({
   value,
   items,
   onChange,
-  ariaLabel
+  ariaLabel,
+  panels
 }: {
   value: T;
   items: { value: T; label: ReactNode; count?: number }[];
   onChange: (v: T) => void;
   ariaLabel?: string;
+  /** 各选项对应的面板内容；传入后由组件渲染 role="tabpanel" 并与标签互相关联 */
+  panels?: Record<T, ReactNode>;
 }) {
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const baseId = useId();
+  const activeIndex = Math.max(
+    0,
+    items.findIndex((it) => it.value === value)
+  );
 
   // 键盘操作：左右/上下方向键循环切换，Home/End 跳到首尾（WAI-ARIA tabs 模式）
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -164,28 +172,41 @@ export function Tabs<T extends string>({
   };
 
   return (
-    <div className="dg-tabs" role="tablist" aria-label={ariaLabel}>
-      {items.map((it, i) => (
-        <button
-          key={it.value}
-          ref={(el) => {
-            btnRefs.current[i] = el;
-          }}
-          role="tab"
-          aria-selected={value === it.value}
-          tabIndex={value === it.value ? 0 : -1}
-          className="dg-tab"
-          onClick={() => onChange(it.value)}
-          onKeyDown={(e) => onKeyDown(e, i)}
+    <div>
+      <div className="dg-tabs" role="tablist" aria-label={ariaLabel}>
+        {items.map((it, i) => {
+          const tabId = `${baseId}-tab-${i}`;
+          const panelId = `${baseId}-panel-${i}`;
+          return (
+            <button
+              key={it.value}
+              ref={(el) => {
+                btnRefs.current[i] = el;
+              }}
+              id={tabId}
+              aria-controls={panelId}
+              role="tab"
+              aria-selected={value === it.value}
+              tabIndex={value === it.value ? 0 : -1}
+              className="dg-tab"
+              onClick={() => onChange(it.value)}
+              onKeyDown={(e) => onKeyDown(e, i)}
+            >
+              {it.label}
+              {typeof it.count === 'number' ? <span className="dg-tabs__count">{it.count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {panels ? (
+        <div
+          role="tabpanel"
+          id={`${baseId}-panel-${activeIndex}`}
+          aria-labelledby={`${baseId}-tab-${activeIndex}`}
         >
-          {it.label}
-          {typeof it.count === 'number' ? (
-            <span className="num" style={{ opacity: 0.6, marginLeft: 6 }}>
-              {it.count}
-            </span>
-          ) : null}
-        </button>
-      ))}
+          {panels[items[activeIndex].value]}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -244,7 +265,7 @@ export function EmptyState({
       </div>
       <div className="dg-empty__title">{title}</div>
       {desc ? <div className="dg-empty__desc">{desc}</div> : null}
-      {action ? <div style={{ marginTop: 8 }}>{action}</div> : null}
+      {action ? <div className="dg-empty__action">{action}</div> : null}
     </div>
   );
 }
@@ -302,15 +323,11 @@ export function Verdict({
 }) {
   return (
     <div className={`dg-verdict ${tone !== 'ink' ? `dg-verdict--${tone}` : ''}`}>
-      <div className="row-between row-top wrap" style={{ position: 'relative' }}>
+      <div className="row-between row-top wrap">
         <div className="grow">
           {label ? <div className="dg-verdict__label">{label}</div> : null}
           <div className="dg-verdict__main">{children}</div>
-          {sub ? (
-            <div style={{ marginTop: 12, opacity: 0.72, fontSize: 'var(--t-sm)', lineHeight: 1.6 }}>
-              {sub}
-            </div>
-          ) : null}
+          {sub ? <div className="dg-verdict__sub">{sub}</div> : null}
         </div>
         {right}
       </div>
@@ -352,15 +369,11 @@ export function SectionHead({
   center?: boolean;
 }) {
   return (
-    <div className={`row-between wrap ${center ? 'center' : ''}`} style={{ alignItems: 'flex-end' }}>
-      <div className={`stack-2 ${center ? 'grow' : 'grow'}`} style={{ maxWidth: 720 }}>
+    <div className={`section-head row-between wrap ${center ? 'center' : ''}`}>
+      <div className="section-head__body stack-2">
         {eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}
-        <h2 style={{ fontSize: 'var(--t-2xl)' }}>{title}</h2>
-        {desc ? (
-          <p className="muted" style={{ fontSize: 'var(--t-md)' }}>
-            {desc}
-          </p>
-        ) : null}
+        <h2 className="section-head__title">{title}</h2>
+        {desc ? <p className="section-head__desc muted">{desc}</p> : null}
       </div>
       {action}
     </div>
@@ -381,24 +394,11 @@ export function Stat({
   tone?: 'brand' | 'jade';
 }) {
   return (
-    <div className="stack-1">
+    <div className={`stack-1 dg-stat ${tone ? `dg-stat--${tone}` : ''}`}>
       <div className="t-xs muted">{label}</div>
-      <div
-        className="num"
-        style={{
-          fontSize: 'var(--t-2xl)',
-          fontWeight: 800,
-          letterSpacing: 'var(--ls-tight)',
-          lineHeight: 1.1,
-          color: tone === 'brand' ? 'var(--brand)' : tone === 'jade' ? 'var(--jade)' : 'var(--ink)'
-        }}
-      >
+      <div className="num dg-stat__num">
         {value}
-        {unit ? (
-          <span style={{ fontSize: 'var(--t-sm)', fontWeight: 600, marginLeft: 4, color: 'var(--muted)' }}>
-            {unit}
-          </span>
-        ) : null}
+        {unit ? <span className="dg-stat__unit">{unit}</span> : null}
       </div>
       {hint ? <div className="t-xs muted">{hint}</div> : null}
     </div>

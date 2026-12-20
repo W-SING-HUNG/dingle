@@ -1,5 +1,5 @@
 /**
- * /verify — 结果复核：粘贴或上传凭据 JSON，重算哈希，核对结果有没有被篡改。
+ * /verify — 结果复核：粘贴或上传凭据 JSON，重算哈希，核对结果是否被篡改。
  * 页面壳负责编排，状态与动作来自 decision/verify/useVerify。
  */
 import { useLocation } from '../lib/router';
@@ -45,7 +45,7 @@ export default function Verify() {
           <Field
             label="凭据 JSON"
             error={error ?? undefined}
-            hint={`支持整份导出文件，或只粘贴 evidence 部分；单个凭据不超过 ${MAX_EVIDENCE_LABEL}`}
+            hint={`支持整份导出文件，或只粘贴其中的凭据内容；单个凭据不超过 ${MAX_EVIDENCE_LABEL}`}
           >
             <Textarea
               aria-label="凭据 JSON"

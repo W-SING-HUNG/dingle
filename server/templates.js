@@ -122,6 +122,10 @@ export const TEMPLATES = [
   }
 ];
 
+/**
+ * 返回内置场景模板的浅拷贝列表，避免调用方修改模块常量。
+ * @returns {Array<object>} 模板列表
+ */
 export function templatesDto() {
   return TEMPLATES.map((t) => ({ ...t }));
 }

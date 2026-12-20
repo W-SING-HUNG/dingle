@@ -1,15 +1,11 @@
 /**
  * 公平分配：AA 分账 / 权重分摊 / 物品分配 / 房租分摊。
- * 输入变化后防抖调用预览接口；保存后进入只读查看态。
- * 编辑器、结果视图、草稿纯函数见 pages/split/。
+ * 编排逻辑（已存方案读取、防抖预览、保存、错误态）见 pages/usePlanEditor；域内纯函数见 pages/split/。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { navigate } from '../lib/router';
-import { api, errorText, isAbortError } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
-import { toast } from '../lib/toast';
-import { useAction, useDocTitle } from '../lib/hooks';
-import { Button, CopyButton, EmptyState, Skeleton } from '../ui';
+import { Button, CopyButton, EmptyState, Icon, Skeleton } from '../ui';
 import './tools.css';
 
 import {
@@ -20,138 +16,59 @@ import {
   sampleDraft,
   validateDraft
 } from './split/draft';
-import { AssignEditor, BillEditor, RentEditor, ShareEditor, type PatchDraft } from './split/editors';
+import { AssignEditor, BillEditor, RentEditor, ShareEditor } from './split/editors';
 import { EditorToolbar } from './split/EditorToolbar';
 import { ResultPanel } from './split/ResultPanel';
 import { ReadOnlyView } from './split/ReadOnlyView';
+import { usePlanEditor } from './usePlanEditor';
 import type { Draft, Kind, SplitDTO, SplitResult } from './split/types';
-
-const PREVIEW_DELAY = 350;
 
 export default function Split({ id }: { id?: string }) {
   const [kind, setKind] = useState<Kind>('bill');
-  const [title, setTitle] = useState('');
-  const [draft, setDraft] = useState<Draft>(() => emptyDraft());
-  const [result, setResult] = useState<SplitResult | null>(null);
-  const [previewing, setPreviewing] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [mode, setMode] = useState<'edit' | 'view'>('edit');
-  const [meta, setMeta] = useState<SplitDTO | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(Boolean(id));
-  const [reloadSeq, setReloadSeq] = useState(0);
-  const seqRef = useRef(0);
-  useDocTitle(title.trim() || '分账与分配');
+  const {
+    title,
+    setTitle,
+    draft,
+    setDraft,
+    patchDraft,
+    result,
+    previewing,
+    err,
+    mode,
+    setMode,
+    meta,
+    loadError,
+    loading,
+    reload,
+    invalid,
+    save: { run, pending }
+  } = usePlanEditor<Draft, SplitDTO, SplitResult>(id, {
+    emptyDraft,
+    validate: (d) => validateDraft(kind, d),
+    buildPayload: (d) => buildPayload(kind, d),
+    previewPath: '/api/splits/preview',
+    previewBody: (payload) => ({ kind, payload }),
+    createPath: '/api/splits',
+    createBody: (titleValue, payload) => ({ kind, title: titleValue, payload }),
+    updatePath: (sid) => `/api/splits/${sid}`,
+    updateBody: (titleValue, payload) => ({ title: titleValue, payload }),
+    dtoOf: (body) => (body as { split: SplitDTO }).split,
+    titleOf: (metaValue) => metaValue.title,
+    draftFromMeta: (metaValue) => draftFromPayload(metaValue.kind, metaValue.payload),
+    resultOfMeta: (metaValue) => metaValue.result,
+    resultOfPreview: (res) => (res as { result: SplitResult }).result,
+    titleFallback: KIND_LABEL[kind],
+    previewDelay: 350,
+    docTitleFallback: '分账与分配',
+    savedMessage: '方案已保存',
+    updatedMessage: '修改已保存',
+    createRoute: (metaValue) => `/split/${metaValue.id}`
+  });
 
-  /* 按 id 读取已保存方案，进入只读态 */
+  // 回读已保存方案时，本地 kind 必须跟随方案类型，否则共享/物品/房租方案会落到 AA 分账视图。
   useEffect(() => {
-    if (!id) return;
-    let alive = true;
-    setLoading(true);
-    setLoadError(null);
-    api
-      .get<{ split: SplitDTO }>(`/api/splits/${id}`)
-      .then((r) => {
-        if (!alive) return;
-        const sp = r.split;
-        setMeta(sp);
-        setKind(sp.kind);
-        setTitle(sp.title);
-        setResult(sp.result);
-        setDraft(draftFromPayload(sp.kind, sp.payload));
-        setMode('view');
-        setPreviewing(false);
-        setErr(null);
-      })
-      .catch((e) => {
-        if (alive) setLoadError(errorText(e));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [id, reloadSeq]);
-
-  /* 实时预览：防抖 + 序号守卫；中止静默，失败清空旧结果避免误用；草稿未填齐时静默不请求 */
-  useEffect(() => {
-    if (mode !== 'edit' || loadError) {
-      setPreviewing(false);
-      return;
-    }
-    if (validateDraft(kind, draft)) {
-      setResult(null);
-      setErr(null);
-      setPreviewing(false);
-      return;
-    }
-    const controller = new AbortController();
-    const seq = ++seqRef.current;
-    setPreviewing(true);
-    const timer = window.setTimeout(async () => {
-      try {
-        const payload = buildPayload(kind, draft);
-        const res = await api.post<{ result: SplitResult }>(
-          '/api/splits/preview',
-          { kind, payload },
-          { signal: controller.signal }
-        );
-        if (seqRef.current !== seq) return;
-        setResult(res.result);
-        setErr(null);
-      } catch (e) {
-        if (isAbortError(e)) return;
-        if (seqRef.current !== seq) return;
-        setResult(null);
-        setErr(errorText(e));
-      } finally {
-        if (seqRef.current === seq) setPreviewing(false);
-      }
-    }, PREVIEW_DELAY);
-    return () => {
-      seqRef.current += 1;
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [kind, draft, mode, loadError]);
-
-  const { run, pending } = useAction(
-    async () => {
-      if (loadError) return;
-      const invalid = validateDraft(kind, draft);
-      if (invalid) throw new Error(invalid);
-      const payload = buildPayload(kind, draft);
-      const finalTitle = title.trim() || KIND_LABEL[kind];
-      if (id) {
-        const r = await api.patch<{ split: SplitDTO }>(`/api/splits/${id}`, {
-          title: finalTitle,
-          payload
-        });
-        setMeta(r.split);
-        setResult(r.split.result);
-      } else {
-        const r = await api.post<{ split: SplitDTO }>('/api/splits', {
-          kind,
-          title: finalTitle,
-          payload
-        });
-        navigate(`/split/${r.split.id}`);
-      }
-    },
-    {
-      onSuccess: () => toast.success(id ? '修改已保存' : '方案已保存'),
-      onError: (e) => toast.error(errorText(e))
-    }
-  );
-
-  const patchDraft: PatchDraft = (fn) => {
-    setDraft((prev) => {
-      const next = structuredClone(prev);
-      fn(next);
-      return next;
-    });
-  };
+    if (meta?.kind) setKind(meta.kind);
+  }, [meta]);
 
   const editor =
     kind === 'bill' ? (
@@ -176,7 +93,7 @@ export default function Split({ id }: { id?: string }) {
               <Button variant="secondary" icon="arrow-left" onClick={() => navigate('/split')}>
                 返回分账列表
               </Button>
-              <Button variant="primary" icon="refresh" onClick={() => setReloadSeq((n) => n + 1)}>
+              <Button variant="primary" icon="refresh" onClick={reload}>
                 重试
               </Button>
             </div>
@@ -201,7 +118,7 @@ export default function Split({ id }: { id?: string }) {
     <div className="page tl-page">
       <div className="tl-head">
         <div className="grow">
-          <div className="eyebrow">公平分配 · FAIR SPLIT</div>
+          <div className="eyebrow">公平分配</div>
           <h1>{mode === 'view' ? meta?.title || KIND_LABEL[kind] : KIND_LABEL[kind]}</h1>
           <p className="tl-sub">
             {mode === 'view' && meta?.createdAt
@@ -242,7 +159,13 @@ export default function Split({ id }: { id?: string }) {
 
       {mode === 'edit' && (
         <div className="row row-2 tl-footer">
-          <Button variant="primary" icon="check" loading={pending} onClick={run}>
+          {invalid && (
+            <div className="tl-form-err" role="alert" aria-live="assertive">
+              <Icon name="alert" size={13} />
+              {invalid}
+            </div>
+          )}
+          <Button variant="primary" icon="check" loading={pending} disabled={Boolean(invalid)} onClick={run}>
             保存方案
           </Button>
         </div>

@@ -1,13 +1,13 @@
 /**
- * 方法 / 设置的展示文案与元数据（中文说人话，禁止黑话）。
+ * 方法 / 设置的展示文案与元数据；文案使用通俗中文，不使用内部术语。
  */
 import type { IconName } from '../../ui/Icon';
-import type { Method, Result, ResultRow } from './types';
+import type { Anonymity, DecisionStatus, Method, Result, Threshold } from './types';
 
 export interface MethodMeta {
   label: string;
   icon: IconName;
-  /** 一句话说明「什么时候用」 */
+  /** 一句话说明适用场景 */
   when: string;
   /** 简短算法说明 */
   algo: string;
@@ -54,25 +54,31 @@ export const METHOD_META: Record<Method, MethodMeta> = {
 
 export const METHOD_LIST = Object.keys(METHOD_META) as Method[];
 
-export const ANONYMITY_META: Record<string, { label: string; hint: string }> = {
+export const ANONYMITY_META: Record<Anonymity, { label: string; hint: string }> = {
   none: { label: '名单公开', hint: '已投票与未投票成员对所有人可见' },
   partial: { label: '只公开票数', hint: '只显示聚合票数，不公开投票人身份' },
   full: { label: '完全匿名', hint: '连聚合结果里也不回传身份' }
 };
 
-export const THRESHOLD_META: Record<string, string> = {
+export const THRESHOLD_META: Record<Threshold, string> = {
   majority: '相对多数（赞成最多即通过）',
   supermajority: '三分之二多数（赞成 ≥ 2/3）',
   unanimous: '全体一致（无人反对）'
 };
 
-export const STATUS_META: Record<string, { label: string; tone: 'default' | 'jade' | 'gold' | 'outline' }> = {
+export const STATUS_META: Record<
+  DecisionStatus,
+  { label: string; tone: 'default' | 'jade' | 'gold' | 'outline' }
+> = {
   open: { label: '进行中', tone: 'jade' },
   closed: { label: '已结束', tone: 'default' },
   canceled: { label: '已取消', tone: 'outline' }
 };
 
-/** 算法中文名（结果页「怎么算出来的」） */
+/**
+ * 算法中文名（结果页「怎么算出来的」展示）。
+ * @param result 决策结果，取其完整性记录中的算法标识。
+ */
 export function algorithmName(result: Result): string {
   const map: Record<string, string> = {
     schulze: 'Schulze 路径强度法',
@@ -87,7 +93,11 @@ export function algorithmName(result: Result): string {
   return map[result.integrity?.algorithm] || result.method;
 }
 
-/** 取结果中胜者的展示名（处理并列与 winner=null） */
+/**
+ * 取结果中胜者的展示名，兼容并列与 winner=null。
+ * @param result 决策结果。
+ * @param options 选项列表，用于把选项标识映射为展示名。
+ */
 export function winnerLabels(result: Result, options: { id: string; label: string }[]): string[] {
   if (result.winners && result.winners.length) {
     return result.winners.map((id) => options.find((o) => o.id === id)?.label || id);
@@ -98,12 +108,10 @@ export function winnerLabels(result: Result, options: { id: string; label: strin
   return [];
 }
 
-/** 把 ranking 行转成 BarList 需要的结构 */
-export function rankingRows(result: Result): ResultRow[] {
-  return result.ranking || [];
-}
-
-/** 结果页一句话副标题：N 人参与，M 票有效，胜者如何击败对手 */
+/**
+ * 结果页一句话副标题：参与人数、有效票数与胜者结论。
+ * @param result 决策结果。
+ */
 export function verdictSubtitle(result: Result): string {
   const c = result.counts;
   const parts: string[] = [];

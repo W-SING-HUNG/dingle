@@ -94,7 +94,7 @@ try {
   check('游客打开分享链接看到参与入口', true);
   await clickText('button', '参与投票');
   await waitText('填写昵称');
-  await fill('input[placeholder="比如：阿航"]', '小测');
+  await fill('input[aria-label="昵称"]', '小测');
   await clickText('button', '加入并参与投票');
   await waitText('提交选票');
   check('游客填昵称后进入投票表单', true);
@@ -105,7 +105,7 @@ try {
   const voteText = await page.evaluate(`document.body.innerText`);
   check('投票成功并回显所选选项', voteText.includes('方案甲 · 图书馆'), '本人选票回显');
   const detailAfterVote = await apiGet(base, `/api/decisions/${decisionId}`, demoCookie);
-  // 创建者（阿航）未投票，仅游客（小测）投了 1 票；参与者 2 人
+  // 创建者未投票，仅游客（昵称「小测」）投了 1 票；参与者 2 人
   check(
     '服务端记录游客选票：已投 1 票 / 参与者 2 人',
     detailAfterVote.decision?.votedCount === 1 && detailAfterVote.decision?.participantCount === 2,
@@ -142,7 +142,7 @@ try {
     splitText.includes('¥180.00') && splitText.includes('火锅晚饭'),
     '18000 分 → ¥180.00'
   );
-  check('分账详情不再出现放大 100 倍金额', !splitText.includes('¥18,000.00'), '无 ¥18,000.00');
+  check('分账详情金额按元展示，未放大 100 倍', !splitText.includes('¥18,000.00'), '无 ¥18,000.00');
   check('分账详情无「正在计算…」忙态残留', !splitText.includes('正在计算'), '忙态已复位');
 
   /* ---------- 4. 排班：示例 → 保存 → 详情 + .ics ---------- */
@@ -176,7 +176,36 @@ try {
     `HTTP ${icsRes.status} · ${(icsRes.headers.get('content-type') || '').slice(0, 30)}`
   );
 
-  /* ---------- 5. 结果复核 ---------- */
+  /* ---------- 5. 空间设置：改名保存并回显 ---------- */
+  const spaces = await apiGet(base, '/api/spaces', demoCookie);
+  // 列表 DTO 仅暴露 role，canManage 只在详情接口返回；owner/admin 即具备管理权限。
+  const manageSpace = (spaces.items || []).find((s) => s.role === 'owner' || s.role === 'admin');
+  if (manageSpace) {
+    const originalName = manageSpace.name;
+    const tempName = 'QA 临时空间';
+    await page.navigate(`${base}/space/${manageSpace.id}`);
+    await waitText(originalName);
+    await clickText('button', '管理空间');
+    await waitText('空间资料');
+    await fill('#space-setting-name', tempName);
+    await clickText('button', '保存');
+    await waitText('空间资料已更新', 8000);
+    const spaceText = await page.evaluate(`document.body.innerText`);
+    check(
+      '空间改名后标题更新为新名称',
+      spaceText.includes(tempName),
+      `原「${originalName}」→「${tempName}」`
+    );
+    // 还原原名，避免影响临时库之外的环境
+    await apiJson(base, 'PATCH', `/api/spaces/${manageSpace.id}`, demoCookie, {
+      name: originalName,
+      purpose: manageSpace.purpose
+    });
+  } else {
+    check('找到可管理的空间用于设置流程', false, 'seed 数据中无 canManage 空间');
+  }
+
+  /* ---------- 6. 结果复核 ---------- */
   const mine = await apiGet(base, '/api/me/decisions', demoCookie);
   const closed = (mine.items || []).find((d) => d.status === 'closed');
   if (!closed) throw new Error('seed 数据里没有已结束决策，无法验证复核链路');

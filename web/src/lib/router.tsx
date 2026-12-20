@@ -5,6 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const EVT = 'dingle:route';
 
+/**
+ * SPA 跳转：写入 History 并广播路由变更事件；默认滚回页面顶部。
+ * @param {string} to 目标路径（含查询串）
+ * @param {{ replace?: boolean, scroll?: boolean }} [opts] replace 为 true 时替换当前历史记录，scroll 为 false 时不滚动
+ */
 export function navigate(to: string, { replace = false, scroll = true } = {}) {
   if (typeof window === 'undefined') return;
   const current = window.location.pathname + window.location.search;
@@ -15,6 +20,10 @@ export function navigate(to: string, { replace = false, scroll = true } = {}) {
   if (scroll) window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
+/**
+ * 订阅当前地址栏状态，返回 pathname / search / query 及 navigate。
+ * @returns {{ pathname: string, search: string, query: Record<string, string>, navigate: typeof navigate }} 当前路由状态
+ */
 export function useLocation() {
   const [loc, setLoc] = useState(() => ({
     pathname: window.location.pathname,
@@ -60,6 +69,9 @@ export function matchPath(pattern: string, pathname: string): Record<string, str
   return out;
 }
 
+/**
+ * 站内链接：左键无修饰键点击时拦截默认跳转，改用 SPA navigate；外部链接与新窗口手势按原生行为处理。
+ */
 export function Link({
   href,
   children,

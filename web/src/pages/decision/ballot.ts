@@ -1,6 +1,6 @@
 /**
  * 选票草稿：类型定义、回填、校验、payload 构造与集合/数组小工具。
- * 用判别式联合 + 运行时类型守卫收窄，避免在面板里手写 `as Extract`。
+ * 草稿为判别式联合，分支收窄由类型系统完成；守卫内部保留一次类型断言。
  */
 import type { BallotPayload, BallotPayloadDraft, DecisionDTO, Method } from './types';
 
@@ -21,7 +21,7 @@ const METHOD_KIND: Record<Method, BallotDraft['kind']> = {
   yes_no: 'yes_no'
 };
 
-/** 运行时守卫：按判别式取出对应分支，类型收窄由编译器完成。 */
+/** 运行时守卫：按判别式取出对应分支；校验通过后内部收窄一次返回。 */
 export function pickDraft<K extends BallotDraft['kind']>(
   draft: BallotDraft,
   kind: K
@@ -30,9 +30,36 @@ export function pickDraft<K extends BallotDraft['kind']>(
   return draft as Extract<BallotDraft, { kind: K }>;
 }
 
-/** 依据已有选票回填草稿；没有历史选票时给各方法一个初始空态。 */
+function isNumberRecord(value: unknown): value is Record<string, number> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value as Record<string, unknown>).every((x) => typeof x === 'number')
+  );
+}
+
+/** 把服务端回存的选票 payload 规整为缺项可选的草稿形态，字段类型逐项守卫。 */
+function normalizePayload(raw: Record<string, unknown> | undefined): BallotPayloadDraft {
+  if (!raw || typeof raw !== 'object') return {};
+  const p: BallotPayloadDraft = {};
+  const optionId = typeof raw.optionId === 'string' ? raw.optionId : undefined;
+  if (optionId) p.optionId = optionId;
+  if (Array.isArray(raw.optionIds)) {
+    p.optionIds = raw.optionIds.filter((x): x is string => typeof x === 'string');
+  }
+  if (Array.isArray(raw.ranked)) {
+    p.ranked = raw.ranked.filter((x): x is string => typeof x === 'string');
+  }
+  if (isNumberRecord(raw.scores)) p.scores = raw.scores;
+  if (isNumberRecord(raw.allocations)) p.allocations = raw.allocations;
+  if (raw.choice === 'yes' || raw.choice === 'no' || raw.choice === 'abstain') p.choice = raw.choice;
+  return p;
+}
+
+/** 依据已存选票回填草稿；无已存选票时给各方法初始空态。 */
 export function initDraft(d: DecisionDTO): BallotDraft {
-  const p = (d.myBallot?.payload || {}) as BallotPayloadDraft;
+  const p = normalizePayload(d.myBallot?.payload);
   switch (d.method) {
     case 'single_choice':
       return { kind: 'single', selected: p.optionId ?? null };
@@ -46,6 +73,39 @@ export function initDraft(d: DecisionDTO): BallotDraft {
       return { kind: 'budget', allocations: p.allocations ? { ...p.allocations } : {} };
     case 'yes_no':
       return { kind: 'yes_no', choice: p.choice ?? null };
+  }
+}
+
+/** 草稿补丁字段集合；补丁由调用方按当前分支构造，跨分支字段不会进入草稿。 */
+export type DraftPatch = {
+  selected?: string | null | Set<string>;
+  ranked?: string[];
+  scores?: Record<string, number>;
+  allocations?: Record<string, number>;
+  choice?: 'yes' | 'no' | 'abstain' | null;
+};
+
+/** 按草稿当前分支合并补丁；分支内字段缺省沿用草稿既有值。 */
+export function patchDraft(d: BallotDraft, p: DraftPatch): BallotDraft {
+  switch (d.kind) {
+    case 'single':
+      return { kind: 'single', selected: (p as { selected?: string | null }).selected ?? d.selected };
+    case 'approval':
+      return { kind: 'approval', selected: (p as { selected?: Set<string> }).selected ?? d.selected };
+    case 'ranking':
+      return { kind: 'ranking', ranked: (p as { ranked?: string[] }).ranked ?? d.ranked };
+    case 'score':
+      return { kind: 'score', scores: (p as { scores?: Record<string, number> }).scores ?? d.scores };
+    case 'budget':
+      return {
+        kind: 'budget',
+        allocations: (p as { allocations?: Record<string, number> }).allocations ?? d.allocations
+      };
+    case 'yes_no':
+      return {
+        kind: 'yes_no',
+        choice: (p as { choice?: 'yes' | 'no' | 'abstain' | null }).choice ?? d.choice
+      };
   }
 }
 
@@ -147,6 +207,12 @@ export function buildPayload(d: DecisionDTO, draft: BallotDraft): BallotPayload 
   }
 }
 
+/**
+ * 不可变切换集合成员：返回包含 / 不包含 id 的新集合，不修改入参。
+ * @param {Set<string>} set 原集合
+ * @param {string} id 元素标识
+ * @returns {Set<string>} 新集合
+ */
 export function toggleSet(set: Set<string>, id: string): Set<string> {
   const next = new Set(set);
   if (next.has(id)) next.delete(id);
@@ -154,6 +220,13 @@ export function toggleSet(set: Set<string>, id: string): Set<string> {
   return next;
 }
 
+/**
+ * 不可变移动数组元素：返回把 from 位置元素移到 to 位置的新数组，不修改入参。
+ * @param {T[]} arr 原数组
+ * @param {number} from 原下标
+ * @param {number} to 目标下标
+ * @returns {T[]} 新数组
+ */
 export function moveItem<T>(arr: T[], from: number, to: number): T[] {
   const next = [...arr];
   const [item] = next.splice(from, 1);

@@ -70,7 +70,7 @@
 /* ------- 详情：双栏 ------- */
 .dg-detail-grid {
   display: grid;
-  /* minmax(0, …) 防止子项 min-content 撑破网格轨道（375 窄档曾溢出 51px） */
+  /* minmax(0, …) 防止子项 min-content 撑破网格轨道 */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
   align-items: start;
@@ -90,6 +90,7 @@
   align-items: flex-start;
   gap: var(--s-3);
   width: 100%;
+  min-height: 44px;
   padding: var(--s-4);
   border: var(--bw) solid var(--line-2);
   border-radius: var(--r-md);
@@ -302,4 +303,13 @@
   .dg-matrix-hint {
     display: block;
   }
+}
+
+/* ------- 触控目标：面板内链接不小于 24×24 ------- */
+.dg-detail-grid a.t-sm,
+.dg-panel a.t-sm {
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
 }

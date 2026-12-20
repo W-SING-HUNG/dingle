@@ -1,10 +1,9 @@
 /**
  * 落地页 `/`：首屏、痛点、三大能力、算法可信度、场景、B 端入口、FAQ、底部 CTA。
- * 顶部导航与页脚由 App.tsx 统一渲染，本页不再绘制。
+ * 顶部导航与页脚由 App.tsx 统一渲染，本页不重复绘制。
  */
 import type { ReactNode } from 'react';
 import { Link } from '../lib/router';
-import { useDocTitle } from '../lib/hooks';
 import { Button } from '../ui/core';
 import { Icon, type IconName } from '../ui/Icon';
 import './landing.css';
@@ -45,14 +44,14 @@ const MODULES: Module[] = [
     points: [
       'AA 分账输出最少转账笔数的结清方案',
       '权重分摊用最大余数法，合计精确到分',
-      '物品座位按序列独裁分配，并给出是否零眼红（envy-free）的检验结论'
+      '物品与座位按序列独裁分配，并给出是否零眼红（envy-free）的检验结论'
     ],
     href: '/split',
     viz: <SplitViz />
   },
   {
     icon: 'calendar',
-    title: '排班排值日',
+    title: '排班',
     value: '把每个人的可用时间和约束交给求解器，排出均衡的班表。',
     points: [
       '明确不可用绝不排上，优先/避开档位单独处理',
@@ -80,7 +79,7 @@ const SCENES: { quote: string; pain: string; module: string }[] = [
   {
     quote: '目的地与预算分摊，意见分散',
     pain: '目的地难以确定，返程后的账目分摊不清。',
-    module: '决策 + 分账'
+    module: '决策 + 分配'
   },
   {
     quote: '活动方案取舍，表决后仍有异议',
@@ -133,7 +132,6 @@ const FAQS: { q: string; a: string }[] = [
 ];
 
 export default function Landing() {
-  useDocTitle('首页');
   return (
     <>
       {/* 1. 首屏 */}
@@ -146,7 +144,7 @@ export default function Landing() {
             <span className="nowrap">公平分配引擎</span>
           </h1>
           <p className="md-hero__sub">
-            一群人，三分钟，一个都服气的决定。通过链接发起投票，规则公开，结果可独立复核。
+            一群人，三分钟，一个都服气的决策。通过链接发起投票，规则公开，结果可独立复核。
           </p>
           <div className="md-ctas">
             <Link href="/new">
@@ -171,7 +169,7 @@ export default function Landing() {
           <WeChatChat />
           <div className="md-pain__statement">
             <div className="eyebrow">熟悉的场面</div>
-            <h2 id="pain-title">20 条消息，0 个决定</h2>
+            <h2 id="pain-title">20 条消息，0 个决策</h2>
             <p className="muted">
               「听你的」「我都行」「昨天刚吃过」等回应反复出现，偏好无法收敛，结论由个别人主导，其余成员存在异议。
               问题不在于个人态度，而在于缺少收集偏好、公开规则的工具。

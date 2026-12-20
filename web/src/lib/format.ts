@@ -4,6 +4,7 @@
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** 格式化为「M月D日 HH:mm」；无效或为空返回「—」，withYear 时带年份 */
 export function fmtDateTime(iso?: string | null, { withYear = false } = {}) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -14,6 +15,7 @@ export function fmtDateTime(iso?: string | null, { withYear = false } = {}) {
   return `${y}${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** 格式化为「M月D日」；无效或为空返回「—」 */
 export function fmtDate(iso?: string | null) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -21,6 +23,7 @@ export function fmtDate(iso?: string | null) {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
+/** 格式化为「HH:mm」；无效或为空返回「—」 */
 export function fmtTime(iso?: string | null) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -28,6 +31,7 @@ export function fmtTime(iso?: string | null) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** 格式化为相对时间（刚刚 / N 分钟前 / N 小时前 / N 天前），超过 7 天回退为日期 */
 export function fmtRelative(iso?: string | null) {
   if (!iso) return '—';
   const t = new Date(iso).getTime();
@@ -43,20 +47,21 @@ export function fmtRelative(iso?: string | null) {
   return fmtDate(iso);
 }
 
-/** 1200 → ¥12.00 */
+/** 分值金额转「¥12.00」文本；空值或非数字返回「—」，currency 为货币符号 */
 export function fmtCents(cents?: number | null, currency = '¥') {
   if (cents == null || Number.isNaN(Number(cents))) return '—';
   const v = Number(cents) / 100;
   return `${currency}${v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** 1200 → 12（无小数）；1234 → 12.34 */
+/** 分值金额转元：整数不带小数，非整数保留两位；空值返回「—」 */
 export function fmtYuan(cents?: number | null) {
   if (cents == null) return '—';
   const v = Number(cents) / 100;
   return Number.isInteger(v) ? v.toLocaleString('zh-CN') : v.toFixed(2);
 }
 
+/** 数值格式化为百分比文本；空值或非数字返回「—」，digits 为小数位数 */
 export function pct(v?: number | null, digits = 0) {
   if (v == null || Number.isNaN(Number(v))) return '—';
   return `${Number(v).toFixed(digits)}%`;
@@ -91,27 +96,28 @@ export function countdownText(target?: string | null) {
   return `${sec} 秒`;
 }
 
+/** 取头像首字：中文取末字，英文取首字母大写；空值返回「匿」 */
 export function initials(name?: string | null) {
   if (!name) return '匿';
   const trimmed = String(name).trim();
   if (!trimmed) return '匿';
-  // 中文取最后一个字（更像称呼），英文取首字母
   if (/[\u4e00-\u9fa5]/.test(trimmed)) return trimmed.slice(-1);
   return trimmed.slice(0, 1).toUpperCase();
 }
 
-/** 头像配色：与设计系统一致的 8 色 */
+/** 头像配色：8 个饱和底色，首字白字在各色上对比度均 ≥4.5:1 */
 export const AVATAR_COLORS = [
   '#c8341f',
   '#0f6b57',
   '#1f4f8a',
-  '#a5762a',
+  '#7d5516',
   '#7a3b8f',
   '#2a6b7a',
   '#8a3b2a',
   '#4a5a2a'
 ];
 
+/** 按种子字符串稳定取色：d1–d8 映射到固定槽位，其余按哈希取模 */
 export function avatarColor(seed?: string | null) {
   const key = String(seed || 'd1');
   if (key.startsWith('d') && /^d[1-8]$/.test(key)) return AVATAR_COLORS[Number(key.slice(1)) - 1];
@@ -120,6 +126,7 @@ export function avatarColor(seed?: string | null) {
   return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 }
 
+/** 真值返回「是」，其余返回「否」 */
 export function boolText(v: unknown) {
   return v ? '是' : '否';
 }

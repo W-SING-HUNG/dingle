@@ -124,7 +124,43 @@ test('物品分配：后者偏好前者拿到的物品，判定非 envy-free', (
   });
   assert.equal(r.assignments[0].memberId, 'm2'); // m2 名单更短先选走 i1
   assert.equal(r.envyFree, false);
-  assert.ok(r.notes.some((n) => n.includes('envy-free')));
+  assert.ok(r.notes.some((n) => n.includes('眼红')));
+});
+
+test('物品分配：空手成员无偏好清单，不眼红他人物品，envyFree 为 true', () => {
+  const r = computeAssign({
+    items: [
+      { id: 'i1', label: '靠窗位' },
+      { id: 'i2', label: '靠门位' }
+    ],
+    members: [
+      { id: 'm1', name: '甲' },
+      { id: 'm2', name: '乙' },
+      { id: 'm3', name: '丙' }
+    ],
+    preferences: { m1: ['i1'], m2: ['i2'] }
+  });
+  assert.equal(r.assignments.length, 2);
+  assert.equal(r.envyFree, true);
+  assert.ok(r.notes.some((n) => n.includes('零眼红（envy-free）')));
+});
+
+test('物品分配：空手成员偏好他人拿到的物品，判定 envyFree 为 false', () => {
+  const r = computeAssign({
+    items: [
+      { id: 'i1', label: '靠窗位' },
+      { id: 'i2', label: '靠门位' }
+    ],
+    members: [
+      { id: 'm1', name: '甲' },
+      { id: 'm2', name: '乙' },
+      { id: 'm3', name: '丙' }
+    ],
+    preferences: { m1: ['i1', 'i2'], m2: ['i1', 'i2'], m3: ['i1'] }
+  });
+  // 名单最短的 m3 先选走 i1；m1 选走 i2，m2 空手且偏好 i1，判眼红
+  assert.equal(r.envyFree, false);
+  assert.ok(r.notes.some((n) => n.includes('眼红')));
 });
 
 test('房租分摊：按房间价值权重精确到人，公平度给出结论', () => {
@@ -231,4 +267,45 @@ test('分账：DP 预算耗尽时回落贪心，不抛错且净额仍守恒', ()
   assert.equal(r.optimalTransfers, false);
   assert.ok(r.transferCount >= 1);
   assert.ok(residualZero(r));
+});
+
+test('纯函数：分账 / 分摊 / 物品分配均不修改入参', () => {
+  const bill = {
+    members: [
+      { id: 'm1', name: '甲' },
+      { id: 'm2', name: '乙' }
+    ],
+    expenses: [{ id: 'e1', label: '饭', payer: 'm1', amountCents: 1000, participants: ['m1', 'm2'] }]
+  };
+  const billSnapshot = structuredClone(bill);
+  computeBill(bill);
+  assert.deepEqual(bill, billSnapshot);
+
+  const share = {
+    totalCents: 1000,
+    members: [
+      { id: 'm1', weight: 1 },
+      { id: 'm2', weight: 1 }
+    ]
+  };
+  const shareSnapshot = structuredClone(share);
+  computeShare(share);
+  assert.deepEqual(share, shareSnapshot);
+
+  const assign = {
+    items: [{ id: 'i1', label: '靠窗位' }],
+    members: [{ id: 'm1', name: '甲' }],
+    preferences: { m1: ['i1'] }
+  };
+  const assignSnapshot = structuredClone(assign);
+  computeAssign(assign);
+  assert.deepEqual(assign, assignSnapshot);
+
+  const rent = {
+    rooms: [{ id: 'r1', label: '主卧', valueCents: 200000, occupantId: 'm1' }],
+    members: [{ id: 'm1', name: '甲' }]
+  };
+  const rentSnapshot = structuredClone(rent);
+  computeRent(rent);
+  assert.deepEqual(rent, rentSnapshot);
 });

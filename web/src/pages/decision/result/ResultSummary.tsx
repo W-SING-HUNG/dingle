@@ -1,5 +1,5 @@
 /**
- * 结果页结论横幅与参与统计（决定书顶部）。
+ * 结果页结论横幅与参与统计（结果页顶部）。
  */
 import { Stat, Verdict } from '../../../ui';
 import { verdictSubtitle, winnerLabels } from '../meta';
@@ -10,7 +10,13 @@ export function ResultSummary({ decision, result }: { decision: DecisionDTO; res
   const isYesNo = decision.method === 'yes_no';
   const winners = winnerLabels(result, decision.options);
   const verdictLabel = isYesNo ? '表决结果' : '最终胜者';
-  const verdictMain = isYesNo ? (result.passed ? '表决通过' : '未通过') : winners.join('、');
+  const verdictMain = isYesNo
+    ? result.passed
+      ? '表决通过'
+      : '未通过'
+    : winners.length
+      ? winners.join('、')
+      : '暂无胜者';
   const verdictTone: 'jade' | 'brand' | 'ink' = isYesNo ? (result.passed ? 'jade' : 'brand') : 'ink';
 
   return (

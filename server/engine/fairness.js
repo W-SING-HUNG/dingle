@@ -24,19 +24,24 @@ function largestRemainder(totalCents, weights) {
   return shares;
 }
 
-/** 校验成员列表非空、ID 唯一、名字可用。 */
+/** 校验成员列表非空、标识唯一、名字可用，返回成员标识集合。 */
 function checkMembers(members) {
   if (!Array.isArray(members) || members.length === 0) fail('成员列表为空');
   if (members.length > 100) fail('成员最多 100 人');
   const ids = members.map((m) => m.id);
-  if (ids.some((id) => typeof id !== 'string' || id === '')) fail('成员 ID 不能为空');
-  if (new Set(ids).size !== ids.length) fail('成员 ID 重复');
+  if (ids.some((id) => typeof id !== 'string' || id === '')) fail('成员标识不能为空');
+  if (new Set(ids).size !== ids.length) fail('成员标识重复');
   for (const m of members) {
     if (m.name === undefined || m.name === null) continue;
     if (typeof m.name !== 'string') fail('成员名字必须是文本');
     if (m.name.length > 40) fail('成员名字最多 40 个字');
   }
   return new Set(ids);
+}
+
+/** 取成员显示名；缺省名字时回退占位名，不向用户暴露内部标识。 */
+function memberNameOf(members, id) {
+  return members.find((m) => m.id === id)?.name || '未命名成员';
 }
 
 /** 子集 DP 规模上限：非零净额成员超过该数量时回落贪心，避免指数开销。 */
@@ -47,7 +52,7 @@ const OPTIMAL_DP_BUDGET_MS = 400;
 
 /**
  * 把净额非零的成员划分成最大数量的零和子集（每组内部自行轧平）。
- * 笔数下界 = 人数 − 组数；组数越多笔数越少。返回成员 ID 分组列表；
+ * 笔数下界 = 人数 − 组数；组数越多笔数越少。返回成员标识分组列表；
  * 超出求解预算时返回 null，由调用方回落贪心方案。
  */
 function optimalZeroSumGroups(nonzero, budgetMs = OPTIMAL_DP_BUDGET_MS) {
@@ -144,7 +149,12 @@ function settleGroup(groupIds, netByMember, nameOf, transfers) {
   }
 }
 
-/** AA 分账：最大余数法拆账 + min-cash-flow 生成转账清单。 */
+/**
+ * AA 分账：最大余数法拆账 + 最小转账笔数求解生成转账清单。
+ * @param {object} payload { members, expenses }；金额单位为整数分
+ * @param {object} [options] { dpBudgetMs } 子集 DP 求解墙钟预算（毫秒）
+ * @returns {object} 每人余额、转账清单、总额与是否给出最优笔数
+ */
 export function computeBill(payload, options = {}) {
   const { members = [], expenses = [] } = payload || {};
   const memberIds = checkMembers(members);
@@ -161,10 +171,10 @@ export function computeBill(payload, options = {}) {
   for (const exp of expenses) {
     const expName = exp.label || exp.id || '支出';
     if (!Number.isInteger(exp.amountCents) || exp.amountCents <= 0) fail('支出金额必须是正整数分');
-    if (!memberIds.has(exp.payer)) fail(`付款人 ${exp.payer} 不在成员列表内`);
+    if (!memberIds.has(exp.payer)) fail(`支出「${expName}」的付款人不在成员列表内，请重新选择付款人`);
     if (!Array.isArray(exp.participants) || exp.participants.length === 0)
       fail(`支出「${expName}」缺少参与人`);
-    for (const p of exp.participants) if (!memberIds.has(p)) fail(`参与人 ${p} 不在成员列表内`);
+    for (const p of exp.participants) if (!memberIds.has(p)) fail(`支出「${expName}」的参与人不在成员列表内`);
     if (new Set(exp.participants).size !== exp.participants.length) fail(`支出「${expName}」参与人重复`);
     totalCents += exp.amountCents;
     paid[exp.payer] += exp.amountCents;
@@ -218,7 +228,11 @@ export function computeBill(payload, options = {}) {
   };
 }
 
-/** 权重分摊：按 weight 比例分摊总额，最大余数法保证分毫不差。 */
+/**
+ * 权重分摊：按权重比例分摊总额，最大余数法保证合计精确到分。
+ * @param {object} payload { totalCents, members }；totalCents 单位为整数分
+ * @returns {object} 每人分摊额、总额与轧平分差（恒为 0）
+ */
 export function computeShare(payload) {
   const { totalCents = 0, members = [] } = payload || {};
   checkMembers(members);
@@ -237,22 +251,27 @@ export function computeShare(payload) {
   return { shares, totalCents, reconcileCents };
 }
 
-/** 序列独裁：最受限（有偏好且名单最短）的成员先选，输出 envy-free 检验。 */
+/**
+ * 物品与座位分配：序列独裁，最受限（有偏好且名单最短）的成员先选，附零眼红（envy-free）检验。
+ * @param {object} payload { items, members, preferences }
+ * @returns {object} 分配结果、未分配物品、是否满足零眼红与中文说明
+ */
 export function computeAssign(payload) {
   const { items = [], members = [], preferences = {} } = payload || {};
   const memberIds = checkMembers(members);
   if (!Array.isArray(items) || items.length === 0) fail('物品列表为空');
   const itemIds = new Set(items.map((i) => i.id));
-  if (itemIds.size !== items.length) fail('物品 ID 重复');
+  if (itemIds.size !== items.length) fail('物品标识重复');
   const prefOf = {};
   for (const [mid, list] of Object.entries(preferences)) {
-    if (!memberIds.has(mid)) fail(`偏好所属成员 ${mid} 不在成员列表内`);
-    if (!Array.isArray(list)) fail(`成员 ${mid} 的偏好必须是数组`);
-    if (list.some((id) => !itemIds.has(id))) fail(`成员 ${mid} 偏好了不存在的物品`);
-    if (new Set(list).size !== list.length) fail(`成员 ${mid} 偏好列表包含重复物品`);
+    if (!memberIds.has(mid)) fail('偏好所属成员不在成员列表内');
+    if (!Array.isArray(list)) fail(`成员「${memberNameOf(members, mid)}」的偏好必须是物品列表`);
+    if (list.some((id) => !itemIds.has(id)))
+      fail(`成员「${memberNameOf(members, mid)}」偏好中包含不存在的物品`);
+    if (new Set(list).size !== list.length) fail(`成员「${memberNameOf(members, mid)}」偏好列表包含重复物品`);
     prefOf[mid] = list;
   }
-  // 先选：有偏好者按名单长度升序（最受限优先），其次无偏好者，同序按 ID 稳定排序
+  // 先选：有偏好者按名单长度升序（最受限优先），其次无偏好者，同序按标识稳定排序
   const order = members.slice().sort((a, b) => {
     const pa = prefOf[a.id] || [];
     const pb = prefOf[b.id] || [];
@@ -298,7 +317,9 @@ export function computeAssign(payload) {
   }
   const unassigned = items.filter((i) => available.has(i.id)).map((i) => ({ itemId: i.id, label: i.label }));
 
-  // envy-free：不存在 i 更偏好 j 拿到的物品胜过自己拿到的物品
+  // 零眼红（envy-free）：不存在 i 更偏好 j 拿到的物品胜过自己拿到的物品。
+  // 空手成员自己的物品记为无，偏好位次按 +∞ 处理：偏好清单中不含他人物品时不判眼红；
+  // 偏好清单中含他人拿到的物品时，有限位次 < ∞，判为眼红。
   const rankIn = (mid, itemId) => {
     const pref = prefOf[mid] || [];
     const idx = pref.indexOf(itemId);
@@ -309,7 +330,7 @@ export function computeAssign(payload) {
     for (const j of members) {
       if (i.id === j.id || !assigned[j.id]) continue;
       const iHas = assigned[i.id];
-      if (iHas == null || rankIn(i.id, assigned[j.id]) < rankIn(i.id, iHas)) {
+      if (rankIn(i.id, assigned[j.id]) < rankIn(i.id, iHas)) {
         envy = true;
         break;
       }
@@ -317,20 +338,26 @@ export function computeAssign(payload) {
     if (envy) break;
   }
   const notes = [
-    `按序列独裁顺序依次分配：${order.map((m) => m.name).join(' → ')}。`,
-    envy ? '存在成员羡慕他人拿到的物品，分配不是 envy-free。' : '无人羡慕他人的物品，分配满足 envy-free。',
+    `按序列独裁顺序依次分配：${order.map((m) => memberNameOf(members, m.id)).join(' → ')}。`,
+    envy
+      ? '存在成员眼红他人拿到的物品，分配不满足零眼红。'
+      : '无人眼红他人的物品，分配满足零眼红（envy-free）。',
     freeMembers.length > 0 ? '未凭偏好分到物品的成员已按物品顺序兜底补发。' : ''
   ].filter(Boolean);
   return { assignments, unassigned, envyFree: !envy, notes };
 }
 
-/** 房租分摊：按房间价值权重 × 居住归属分摊到人，最大余数法精确到分。 */
+/**
+ * 房租分摊：按房间价值权重 × 居住归属分摊到人，最大余数法精确到分。
+ * @param {object} payload { rooms, members }；房间价值单位为整数分
+ * @returns {object} 每人分摊额、总额与公平度分级
+ */
 export function computeRent(payload) {
   const { rooms = [], members = [] } = payload || {};
   const memberIds = checkMembers(members);
   if (!Array.isArray(rooms) || rooms.length === 0) fail('房间列表为空');
   for (const r of rooms) {
-    if (!memberIds.has(r.occupantId)) fail(`房间 ${r.label} 的居住人 ${r.occupantId} 不在成员列表内`);
+    if (!memberIds.has(r.occupantId)) fail(`房间「${r.label}」的居住人不在成员列表内`);
     if (!Number.isInteger(r.valueCents) || r.valueCents < 0) fail('房间价值必须是非负整数分');
   }
   const totalCents = rooms.reduce((s, r) => s + r.valueCents, 0);
@@ -347,11 +374,16 @@ export function computeRent(payload) {
   }));
   const equalPct = 100 / members.length;
   const maxDiffPct = Math.round(Math.max(...shares.map((s) => Math.abs(s.pct - equalPct))) * 10) / 10;
+  // 人均占比偏差（百分点）分级：≤5 公平，5–15 略偏，>15 需协商。
   const verdict = maxDiffPct <= 5 ? '公平' : maxDiffPct <= 15 ? '略偏' : '需协商';
   return { shares, totalCents, fairness: { maxDiffPct, verdict } };
 }
 
-/** 统一入口：按 kind 路由到对应算法。 */
+/**
+ * 分配方案统一入口：按类型路由到对应算法。
+ * @param {string} kind 分配类型：bill / share / assign / rent
+ * @param {object} payload 对应算法的入参
+ */
 export function computeSplit(kind, payload) {
   switch (kind) {
     case 'bill':
@@ -363,6 +395,6 @@ export function computeSplit(kind, payload) {
     case 'rent':
       return computeRent(payload);
     default:
-      fail(`未知分配类型：${kind}`);
+      fail('未知分配类型');
   }
 }

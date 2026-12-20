@@ -801,7 +801,7 @@ console.log('示例数据已就绪');
 console.log('  示例账号  demo@dingle.app / dingle2026');
 console.log('  备用账号  miao@dingle.app、wang@dingle.app、zhe@dingle.app（同一密码）');
 console.log('  邀请码    J302DORM（宿舍）、JDEBATE（辩论社）');
-console.log(`  清理旧示例用户: ${removed} 个`);
+console.log(`  清理示例用户: ${removed} 个`);
 console.log(
   `  当前库内：${counts.users} 用户 / ${counts.spaces} 空间 / ${counts.decisions} 决策（${counts.closed} 已结束）/ ` +
     `${counts.participants} 参与记录 / ${counts.ballots} 张票 / ${counts.splits} 分账 / ${counts.schedules} 排班`

@@ -12,7 +12,7 @@ import {
   purgeExpiredSessions,
   verifyPassword
 } from '../auth.js';
-import { HttpError, bad, conflict, rateLimit, unauthorized } from '../http.js';
+import { HttpError, bad, cleanText, conflict, rateLimit, unauthorized } from '../http.js';
 import { randomInt } from 'node:crypto';
 
 const AVATARS = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8'];
@@ -34,24 +34,25 @@ export function cleanPassword(v) {
   return pw;
 }
 
+/** 清洗用户 / 参与者展示名：剔除控制字符，限制长度 1–24 字。 */
 export function cleanName(v, field = '名称') {
-  const name = String(v || '').trim();
-  if (name.length < 1) throw bad(`${field}不能为空`);
-  if (name.length > 24) throw bad(`${field}最多 24 个字`);
+  const name = cleanText(v).trim();
+  if (name.length < 1) throw bad(`${field} 不能为空`);
+  if (name.length > 24) throw bad(`${field} 最多 24 个字`);
   return name;
 }
 
 export function register(router) {
   router.post('/api/auth/register', (ctx) => {
     if (!rateLimit(`reg:${ctx.ip}`, 12, 60_000)) {
-      throw tooMany('注册太频繁了，稍等一下');
+      throw tooMany('注册过于频繁，请稍后再试');
     }
     purgeExpiredSessions();
     const email = cleanEmail(ctx.body.email);
     const password = cleanPassword(ctx.body.password);
     const name = cleanName(ctx.body.name, '昵称');
     if (get('SELECT id FROM users WHERE email = ?', email)) {
-      throw conflict('这个邮箱已经注册过了，直接登录吧');
+      throw conflict('该邮箱已注册，可直接登录');
     }
     const id = globalThis.crypto.randomUUID();
     const avatar = AVATARS[randomInt(0, AVATARS.length)];
@@ -67,9 +68,9 @@ export function register(router) {
         new Date().toISOString()
       );
     } catch (err) {
-      // 并发注册撞上唯一键：兜底返回 409，而不是 500
+      // 并发注册撞唯一约束时兜底返回 409，不抛 500。
       if (String(err?.message).includes('UNIQUE constraint failed')) {
-        throw conflict('这个邮箱已经注册过了，直接登录吧');
+        throw conflict('该邮箱已注册，可直接登录');
       }
       throw err;
     }
@@ -85,18 +86,18 @@ export function register(router) {
       .trim()
       .toLowerCase();
     if (!rateLimit(`login:${ctx.ip}`, 20, 60_000) || !rateLimit(`login:${ctx.ip}:${email}`, 10, 60_000)) {
-      throw tooMany('尝试太频繁，请 1 分钟后再试');
+      throw tooMany('操作过于频繁，请 1 分钟后再试');
     }
     purgeExpiredSessions();
     const user = get('SELECT * FROM users WHERE email = ?', email);
     const password = String(ctx.body.password || '');
     if (!user) {
-      // 账号不存在也跑一次同等开销的散列校验，抹平登录响应时序差
+      // 账号不存在也跑一次同等开销的散列校验，抹平登录响应时序差。
       verifyPassword(password, DUMMY_STORED);
-      throw unauthorized('邮箱或密码不对');
+      throw unauthorized('邮箱或密码不正确');
     }
     if (!verifyPassword(password, user.pass_hash)) {
-      throw unauthorized('邮箱或密码不对');
+      throw unauthorized('邮箱或密码不正确');
     }
     const { token, maxAge, secure } = createSession(user.id, ctx);
     ctx.setCookie('dg_sid', token, { maxAge, secure });
@@ -120,7 +121,7 @@ export function register(router) {
 
   router.post('/api/auth/guest', (ctx) => {
     if (!rateLimit(`guest:${ctx.ip}`, 60, 60_000)) {
-      throw tooMany('操作太频繁');
+      throw tooMany('操作过于频繁，请稍后再试');
     }
     const name = ctx.body?.name ? cleanName(ctx.body.name, '昵称') : null;
     const guest = ensureGuest(ctx, name);

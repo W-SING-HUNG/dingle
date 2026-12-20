@@ -3,7 +3,7 @@
    ========================================================================== */
 
 .tl-page {
-  /* 同上：只用上下内边距，左右留给 .page */
+  /* 只设上下内边距；左右内边距由 .page 提供，padding 简写会覆盖 .page 的左右内边距 */
   padding-top: var(--s-7);
   padding-bottom: var(--s-10);
 }
@@ -77,6 +77,68 @@
 .tl-panel__hint {
   font-size: var(--t-xs);
   color: var(--muted);
+}
+
+/* 成组输入以 fieldset 承载；重置浏览器默认边框与内边距，legend 作为组标题 */
+.tl-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.tl-fieldset__legend {
+  padding: 0;
+  font-size: var(--t-md);
+  font-weight: 750;
+  letter-spacing: var(--ls-tight);
+}
+
+.tl-panel__head--hint {
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+
+.tl-panel--sub {
+  background: var(--surface-2);
+}
+
+.tl-row--mt2 {
+  margin-top: var(--s-2);
+}
+
+.tl-panel__title--mb2 {
+  margin-bottom: var(--s-2);
+}
+
+.tl-panel__title--mb3 {
+  margin-bottom: var(--s-3);
+}
+
+.tl-num--strong {
+  font-weight: 700;
+}
+
+.tl-result-body {
+  margin-top: var(--s-4);
+}
+
+.tl-pref-order__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.tl-form-err {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex: 1;
+  font-size: var(--t-sm);
+  color: var(--danger);
 }
 
 .tl-list {
@@ -394,11 +456,15 @@
   padding-bottom: var(--s-1);
 }
 
-.tl-matrix__grid {
-  display: grid;
-  grid-template-columns: 120px repeat(var(--cols), 58px);
-  gap: var(--s-2);
-  min-width: fit-content;
+.tl-matrix-table {
+  border-collapse: separate;
+  border-spacing: var(--s-2);
+  min-width: max-content;
+}
+
+.tl-matrix-table th {
+  font-weight: 600;
+  text-align: left;
 }
 
 .tl-matrix__head {
@@ -407,6 +473,7 @@
   font-weight: 600;
   text-align: center;
   padding-bottom: var(--s-1);
+  white-space: nowrap;
 }
 
 .tl-matrix__who {
@@ -415,11 +482,16 @@
   gap: var(--s-2);
   font-size: var(--t-sm);
   font-weight: 600;
-  min-width: 0;
+  min-width: 120px;
+}
+
+.tl-matrix-table td {
+  padding: 0;
 }
 
 .tl-cell {
   height: 40px;
+  width: 58px;
   border-radius: var(--r-xs);
   border: var(--bw) solid var(--line-2);
   background: var(--surface);

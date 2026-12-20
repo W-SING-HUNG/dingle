@@ -9,9 +9,7 @@ export function ReadOnlyView({ draft }: { draft: SchedDraft }) {
   return (
     <>
       <Panel>
-        <div className="tl-panel__title" style={{ marginBottom: 'var(--s-3)' }}>
-          成员
-        </div>
+        <div className="tl-panel__title tl-panel__title--mb3">成员</div>
         <div className="tl-list">
           {draft.members.map((m) => (
             <div className="tl-row" key={m.id}>
@@ -25,9 +23,7 @@ export function ReadOnlyView({ draft }: { draft: SchedDraft }) {
         </div>
       </Panel>
       <Panel>
-        <div className="tl-panel__title" style={{ marginBottom: 'var(--s-3)' }}>
-          时间段
-        </div>
+        <div className="tl-panel__title tl-panel__title--mb3">时间段</div>
         <div className="tl-list">
           {draft.slots.map((s) => (
             <div className="tl-row" key={s.id}>

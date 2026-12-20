@@ -2,7 +2,7 @@
  * 结果页明细：排名、两两矩阵、计算方法、解释条目与完整性凭据。
  */
 import { Card } from '../../../ui';
-import { METHOD_META, algorithmName } from '../meta';
+import { METHOD_META } from '../meta';
 import { ResultBars, ResultExplanation, ResultIntegrity, ResultMatrix } from '../result-view';
 import type { DecisionDTO, Result } from '../types';
 
@@ -26,9 +26,7 @@ export function ResultDetails({ decision, result }: { decision: DecisionDTO; res
 
       <section className="stack-2">
         <h3 className="t-md">计算方法</h3>
-        <p className="t-sm muted">
-          {algoNote} 算法：{algorithmName(result)}。
-        </p>
+        <p className="t-sm muted">{algoNote}</p>
         <ResultExplanation result={result} />
       </section>
 

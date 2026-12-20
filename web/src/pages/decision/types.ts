@@ -112,7 +112,7 @@ export interface Result {
   };
 }
 
-/** 选票 payload，严格按 CONTRACT 6.1，选项一律用 optionId。 */
+/** 选票 payload，契约见 docs/CONTRACT.md §2.3.1；选项一律用 optionId。 */
 export type BallotPayload =
   | { optionId: string }
   | { optionIds: string[] }

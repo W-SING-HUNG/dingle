@@ -13,7 +13,8 @@ Copyright (c) 2026 Chenghang Weng (翁成航)
 
 - **前端运行时**：React、ReactDOM 19（MIT 许可证，由 Meta 及其贡献者发布），随前端构建产物打包到 `dist/`。
 - **开发依赖**：构建工具、lint、类型检查、测试与 QA 工具链等仅在开发阶段使用，不随发行物分发；
-  其各自许可证与版本见 `package-lock.json`。
+  其各自许可证与版本见 `package-lock.json`。其中 axe-core 采用 MPL-2.0、caniuse-lite 采用 CC-BY-4.0，
+  本项目未修改 axe-core 源文件，并在此保留其署名说明。
 - **字体**：界面使用操作系统内置字体栈（系统无内嵌第三方字体文件）。
 - **图标**：界面图标为自绘 SVG 路径，未使用第三方图标库或图标资源。
 

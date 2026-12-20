@@ -11,7 +11,55 @@
 - 邮箱验证与找回密码
 - 多实例部署所需的共享限流存储与消息总线
 
-## [1.2.0] - 2026-12-17
+## [1.3.0] - 2026-12-20
+
+### 新增
+
+- **空间管理接口**：新增 `PATCH /api/spaces/:id`，仅 owner / admin 可调用，可修改空间名称（2–30 字）与用途（`dorm` / `family` / `club` / `team` / `class` / `other`），返回更新后的空间对象。
+- **排班修改接口**：原 `POST /api/schedules/:id/solve` 替换为 `PATCH /api/schedules/:id`，请求体 `{ title?, payload? }`；`payload` 缺省时取库内原值重算，标题不超过 60 字，成功返回 200 `{ schedule }`。
+- **站点可发现性**：新增 `GET /robots.txt` 与 `GET /sitemap.xml`；入口 HTML 注入 canonical 与 `og:url` 绝对地址。公开地址优先取 `DINGLE_PUBLIC_URL`，未设置时按可信代理协议与 Host 合法性校验推导，非法值回退 `http://localhost`。
+- **前端测试体系**：接入 Vitest 5 + Testing Library（jsdom）前端单元测试，当前基线 160 例；Vite 构建以 `manualChunks` 拆出 `react-vendor`；ESLint 接入 `eslint-plugin-jsx-a11y` 检查 web TSX。
+- **分享与图标资源**：`og.png`（1200×630）、`icon-192.png`、`icon-512.png`、`icon-maskable-512.png`、`apple-touch-icon.png`（180×180），manifest `theme_color` 为 `#faf7f2`，补充 og / Twitter 元数据与 LD+JSON 的 `url` / `image` / `publisher` 字段。
+- **可访问性收口**：对话框经门户挂载到 `body`，带 `aria-modal`、`aria-labelledby`，背景 `inert`，滚动锁引用计数，焦点陷阱、Esc 关闭与焦点归还；UserMenu 与单选组按 WAI-ARIA APG 的 Menu Button / Radio Group 支持方向键、Home / End 与 roving tabindex；Tabs 关联 `aria-controls` / `aria-labelledby`；交互控件边框令牌对比度 ≥3:1，`focus-visible` 为 2px 品牌色，全部交互触控目标 ≥24px。
+
+### 变更
+
+- **邀请码格式**：改为 `J` 加 12 位大写十六进制（6 个随机字节，总长 13 位，48 bit 随机性）；种子数据中的固定邀请码保持可用。
+- **响应压缩**：响应 JSON 超过 1024B 且客户端接受 gzip 时返回 `Content-Encoding: gzip` 并附带 `Vary: Accept-Encoding`。
+- **请求体类型校验**：非空请求体的 `Content-Type` 不是 `application/json` 时返回 415 `UNSUPPORTED_MEDIA_TYPE`（「请求体需为 application/json」）；请求体不是合法 JSON 返回 400（「请求体不是合法 JSON」）。
+- **代理信任默认值**：`DINGLE_TRUST_PROXY` 默认 `0`；经可信反向代理部署时设 `1`，直连保持 `0`；Compose 配置显式写为 `0`。
+- **限流口径**：加入决策 20 次 / 60 秒 / IP；本人数据导出 10 次 / 60 秒 / 用户；注销账号 3 次 / 60 秒 / 用户；单决策参与者上限 200 人，超出返回 409。
+- **健康检查**：数据库探针失败时返回 503 `{ ok: false, db: 'error', ... }`。
+- **软 404**：未知前端路径回退 `index.html`，但响应状态为 404 并带 `X-Robots-Tag: noindex`；带扩展名的缺失资源按静态资源 404 处理；未知 `/api` 路径返回 JSON 404。
+- **输入清洗**：`cleanText` 去除 C0 / DEL 控制符，单行归一、多行保留换行，应用于名字、标题、描述、选项等文本字段；参与者身份以 `(decision_id, COALESCE(user_id, guest_key))` 唯一表达式索引防重复加入。
+- **统计聚合**：空间列表与统计改批量聚合（`batchSpaceStats`），公开样例摘要按 `GROUP BY` 聚合。
+- **环境变量**：新增 `DINGLE_EVENT_RETENTION_DAYS`（默认 180，事件表在启动时与每日定时清理）、`DINGLE_FAIRNESS_DP_BUDGET_MS`（默认 400，公平分配零和分组 DP 预算）、`DINGLE_PUBLIC_URL`（可选）；`.env.example` 同步。
+- **前端基础库**：退出登录清理游客身份；需要登录的接口在未登录时做 SPA 跳转；`fetchBlob` 复用统一的超时与取消语义；空响应抛出 `BAD_RESPONSE`。
+- **QA 脚本**：a11y 规则标签包含 `wcag22a` / `wcag22aa`；冒烟检查 robots / sitemap / 软 404 / 安全头 / 健康字段；e2e 覆盖空间设置改名流程；QA 编排脚本在退出时清理信号与进程。
+- **工程口径**：`verify` 顺序为 lint → format:check → typecheck → 后端测试 → 前端单测 → 构建；CI 依赖审计 `npm audit --audit-level=high` 失败即阻断，当前依赖树 0 告警（Vitest 5.1.2）；新增独立 Docker 构建任务（镜像标签 `dingle:ci`）；Dependabot 覆盖 npm、github-actions 与 docker。
+- **测试隔离**：API 集成测试使用独立临时数据库、临时静态目录（`DINGLE_DIST`）与随机端口，不依赖仓库预先构建的 `dist/`，干净克隆后可直接运行。
+
+### 修复
+
+- **眼红判定修正**：物品分配中自有物品为空时，自有位次按 `+∞` 处理；仅当偏好清单包含被分配给他人的物品时才判眼红；补充 2 个眼红回归用例。
+- **分配结论口径**：物品分配说明按「零眼红（envy-free）/ 存在眼红」表述。
+- **求解入参隔离**：求解入口对入参深拷贝，不再改写调用方传入的对象。
+- **校验文案**：面向用户的校验文案全中文，不暴露内部标识或英文键名。
+
+### 安全
+
+- **安全响应头**：新增 `Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Resource-Policy: same-origin`，`Permissions-Policy` 增加 `interest-cohort=()`；移除 `X-Powered-By`。
+- **HSTS 示例**：nginx 443 示例配置补充 `Strict-Transport-Security: max-age=63072000; includeSubDomains`。
+
+### 性能
+
+- **布局稳定性**：在 1440×900、冷缓存、4 倍 CPU 降速、PerformanceObserver 口径下，CLS 为 `/` 0.012、`/pricing` 0.001、`/insights` 0.040，均低于 0.1。
+
+### 文档
+
+- README、接口契约、算法说明、部署与运行手册、安全说明与合规文本按 1.3.0 当前实现同步修订。
+
+## 1.2.0 - 2026-12-17
 
 ### 修复
 
@@ -31,7 +79,7 @@
 - **QA 产物目录**：Web QA 报告输出目录改为 `qa-reports/`。
 - **Docker 镜像标签**：Compose 镜像标签对齐 1.2.0。
 
-## [1.1.0] - 2026-12-16
+## 1.1.0 - 2026-12-16
 
 后端加固、引擎算法口径修正、前端架构拆分、可访问性与 QA 自动化同步收口。
 
@@ -73,13 +121,13 @@
 
 - README、接口契约、算法说明、部署与运行手册按当前代码口径核对修订；新增架构文档与发布流程文档。
 
-## [1.0.0] - 2026-12-16
+## 1.0.0 - 2026-12-16
 
 首个可对外发布的版本：六种社会选择算法、公平分配、约束排班、空间协作与实时结果。
 
 ### 新增
 
-- **决策算法**：单选、赞成投票、排序（Schulze / Condorcet）、评分、预算分配、是/否，附带解释文本与两两对比矩阵。
+- **决策算法**：单选、批准投票、排序（Schulze / Condorcet）、评分、预算分配、是/否，附带解释文本与两两对比矩阵。
 - **公平分配**：AA 分账（最少转账方案）、权重分摊、物品分配（序列独裁 + 眼红检验）、房租分摊。
 - **约束排班**：可用性矩阵 + 最少/最多班次 + 连续上班上限，求解时限内输出班表、负载、违规与缺口。
 - **协作与实时**：空间、邀请码、游客身份、SSE 实时推送计票与结果。
@@ -114,7 +162,5 @@
 - 口令使用 `scrypt` 加盐哈希；登录、注册、投票、复核接口均有限流。
 - 全站参数化 SQL；统一安全响应头（CSP、`X-Content-Type-Options`、`Referrer-Policy` 等）。
 
-[Unreleased]: https://github.com/W-SING-HUNG/dingle/compare/v1.2.0...HEAD
-[1.2.0]: https://github.com/W-SING-HUNG/dingle/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/W-SING-HUNG/dingle/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/W-SING-HUNG/dingle/releases/tag/v1.0.0
+[Unreleased]: https://github.com/W-SING-HUNG/dingle/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/W-SING-HUNG/dingle/compare/v1.2.0...v1.3.0

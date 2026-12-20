@@ -3,13 +3,14 @@
  * 拆分见 pages/new/：draft.ts（草稿与持久化）、validation.ts（分步校验）、
  * templates.ts（模板回填）、OptionEditor.tsx、SettingsEditor.tsx。
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, errorText } from '../lib/api';
 import { useSession } from '../lib/session';
 import { navigate, useLocation } from '../lib/router';
 import { useAction, useDocTitle } from '../lib/hooks';
+import { tempId } from '../lib/id';
 import { toast } from '../lib/toast';
-import { Badge, Button, Card, Chip, EmptyState, Panel, RadioCard, Steps } from '../ui';
+import { Badge, Button, Card, Chip, EmptyState, Icon, Panel, Steps } from '../ui';
 import { METHOD_META, METHOD_LIST } from './decision/meta';
 import type { Method } from './decision/types';
 import {
@@ -47,6 +48,8 @@ export default function NewDecision() {
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+
+  const methodRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const tplId = typeof query.tpl === 'string' ? query.tpl : '';
   const spaceIdQuery = typeof query.spaceId === 'string' ? query.spaceId : '';
@@ -106,7 +109,25 @@ export default function NewDecision() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  const patch = (p: Partial<Draft>) => setDraft((s) => ({ ...s, ...p }));
+  /* 校验失败后修改对应字段即清除该字段错误，避免按钮持续锁定；再次提交仍会完整校验 */
+  const clearErrors = (keys: string[]) => {
+    setErrors((prev) => {
+      if (!keys.some((k) => k in prev)) return prev;
+      const next = { ...prev };
+      for (const k of keys) delete next[k];
+      return next;
+    });
+  };
+
+  const patch = (p: Partial<Draft>) => {
+    setDraft((s) => ({ ...s, ...p }));
+    const keys: string[] = [];
+    if ('title' in p) keys.push('title');
+    if ('deadlineMode' in p || 'deadlineCustom' in p) keys.push('deadline');
+    if ('quorumPct' in p) keys.push('quorum');
+    if ('maxPoints' in p) keys.push('maxPoints');
+    if (keys.length) clearErrors(keys);
+  };
 
   const setMethod = (method: Method) => {
     setDraft((s) => {
@@ -125,20 +146,26 @@ export default function NewDecision() {
     setErrors({});
   };
 
-  const updateOption = (id: string, optionPatch: Partial<Draft['options'][number]>) =>
+  const updateOption = (id: string, optionPatch: Partial<Draft['options'][number]>) => {
     setDraft((s) => ({
       ...s,
       options: s.options.map((o) => (o.id === id ? { ...o, ...optionPatch } : o))
     }));
+    clearErrors(['options']);
+  };
 
-  const addOption = () =>
+  const addOption = () => {
     setDraft((s) => ({
       ...s,
-      options: [...s.options, { id: `o${Date.now()}`, label: '', note: '' }]
+      options: [...s.options, { id: tempId('option'), label: '', note: '' }]
     }));
+    clearErrors(['options']);
+  };
 
-  const removeOption = (id: string) =>
+  const removeOption = (id: string) => {
     setDraft((s) => ({ ...s, options: s.options.filter((o) => o.id !== id) }));
+    clearErrors(['options']);
+  };
 
   const fillSample = () => {
     setDraft(sampleDraft());
@@ -150,11 +177,40 @@ export default function NewDecision() {
     setErrors({});
   };
 
+  /* 校验失败后把焦点移到首个标记为无效的控件 */
+  const focusFirstInvalid = () => {
+    const root = document.querySelector('.page');
+    const invalid = root?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!invalid) return;
+    const target = invalid.matches('input, select, textarea, [tabindex]')
+      ? invalid
+      : invalid.querySelector<HTMLElement>('input, select, textarea, [tabindex]');
+    (target || invalid).focus();
+  };
+
   /* 分步校验：错误就地显示，提交按钮在有错时锁定 */
   const validate = (): boolean => {
     const errs = validateDraft(draft, step);
     setErrors(errs);
-    return Object.keys(errs).length === 0;
+    if (Object.keys(errs).length > 0) {
+      window.setTimeout(focusFirstInvalid, 0);
+      return false;
+    }
+    return true;
+  };
+
+  /* 投票方式单选组键盘导航：方向键循环移动并选中，Home / End 跳转首尾（APG Radio Group） */
+  const onMethodKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = METHOD_LIST.length - 1;
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = index === last ? 0 : index + 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = index === 0 ? last : index - 1;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = last;
+    if (next < 0) return;
+    e.preventDefault();
+    setMethod(METHOD_LIST[next]);
+    methodRefs.current[next]?.focus();
   };
 
   const next = () => {
@@ -196,21 +252,6 @@ export default function NewDecision() {
   const loginHref = `/login?next=${encodeURIComponent('/new')}`;
   const anonymous = !user && !sessionLoading;
 
-  const methodCards = useMemo(
-    () =>
-      METHOD_LIST.map((m) => (
-        <RadioCard
-          key={m}
-          active={draft.method === m}
-          onClick={() => setMethod(m)}
-          icon={METHOD_META[m].icon}
-          title={METHOD_META[m].label}
-          desc={METHOD_META[m].when}
-        />
-      )),
-    [draft.method]
-  );
-
   return (
     <div className="page" style={{ paddingBlock: '32px 80px' }}>
       <div className="stack-4" style={{ maxWidth: 760, margin: '0 auto' }}>
@@ -229,12 +270,7 @@ export default function NewDecision() {
                 <strong>登录后才能创建决策</strong>
                 <span className="t-sm muted">已填写内容保存为本地草稿，登录后可继续编辑。</span>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                icon="login"
-                onClick={() => (window.location.href = loginHref)}
-              >
+              <Button variant="primary" size="sm" icon="login" onClick={() => navigate(loginHref)}>
                 登录
               </Button>
             </div>
@@ -299,7 +335,32 @@ export default function NewDecision() {
               <p className="t-sm muted" style={{ marginBottom: 16 }}>
                 各投票方式对应不同适用场景，发布前可调整。
               </p>
-              <div className="grid g2">{methodCards}</div>
+              <div className="grid g2" role="radiogroup" aria-label="投票方式">
+                {METHOD_LIST.map((m, i) => (
+                  <button
+                    ref={(el) => {
+                      methodRefs.current[i] = el;
+                    }}
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.method === m}
+                    tabIndex={draft.method === m ? 0 : -1}
+                    className="dg-radiocard"
+                    data-active={draft.method === m ? 'true' : 'false'}
+                    onClick={() => setMethod(m)}
+                    onKeyDown={(e) => onMethodKeyDown(e, i)}
+                  >
+                    <span className="dg-radiocard__icon">
+                      <Icon name={METHOD_META[m].icon} size={18} />
+                    </span>
+                    <span className="grow">
+                      <span className="dg-radiocard__title">{METHOD_META[m].label}</span>
+                      <span className="dg-radiocard__desc">{METHOD_META[m].when}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
               <div className="row row-2 wrap" style={{ marginTop: 16 }}>
                 <Button variant="quiet" size="sm" icon="upload" onClick={fillSample}>
                   填入示例草稿

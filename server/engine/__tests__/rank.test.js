@@ -238,3 +238,24 @@ test('非法选项列表（空 / 超 12 个）校验报错', () => {
   const many = Array.from({ length: 13 }, (_, i) => ({ id: `o${i}` }));
   assert.equal(validateBallot('single_choice', many, { optionId: 'o0' }).ok, false);
 });
+
+test('预算投票错误文案统一使用「预算投票」口径', () => {
+  const empty = validateBallot('budget', opts, { allocations: {} }, { maxPoints: 100 });
+  assert.equal(empty.ok, false);
+  assert.ok(empty.error.includes('预算投票'));
+  const over = validateBallot('budget', opts, { allocations: { a: 60, b: 60 } }, { maxPoints: 100 });
+  assert.equal(over.ok, false);
+  assert.ok(over.error.includes('预算投票'));
+});
+
+test('纯函数：计票与选票校验不修改选项 / 选票入参', () => {
+  const ballots = [ballot('p1', { optionId: 'a' }), ballot('p2', { optionId: 'b' })];
+  const snapshot = structuredClone({ options: opts, ballots });
+  tally({ method: 'single_choice', options: opts, ballots });
+  assert.deepEqual({ options: opts, ballots }, snapshot);
+
+  const payload = { allocations: { a: 60 } };
+  const payloadSnapshot = structuredClone(payload);
+  validateBallot('budget', opts, payload, { maxPoints: 100 });
+  assert.deepEqual(payload, payloadSnapshot);
+});

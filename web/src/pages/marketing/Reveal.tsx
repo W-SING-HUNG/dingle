@@ -5,10 +5,15 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-const prefersReducedMotion =
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const QUERY = '(prefers-reduced-motion: reduce)';
+
+function matchesReducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia(QUERY).matches
+  );
+}
 
 /** 安全超时：未被观察器交叉时，到时强制显示 */
 const SHOW_TIMEOUT = 900;
@@ -23,12 +28,25 @@ export function Reveal({
   delay?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(prefersReducedMotion);
+  const [reducedMotion, setReducedMotion] = useState(matchesReducedMotion);
+  const [shown, setShown] = useState(reducedMotion);
+
+  // 订阅系统动效偏好变化；运行中切换设置时同步更新，而不是只在加载时读取一次
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(QUERY);
+    const onChange = () => {
+      setReducedMotion(mq.matches);
+      if (mq.matches) setShown(true);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
+    if (reducedMotion || typeof IntersectionObserver === 'undefined') {
       setShown(true);
       return;
     }
@@ -54,7 +72,7 @@ export function Reveal({
       window.clearTimeout(timer);
       io.disconnect();
     };
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <div

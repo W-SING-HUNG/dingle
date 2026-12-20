@@ -314,5 +314,6 @@ test('邀请码为加密随机串，格式符合前缀 + 十六进制', async ()
   assert.equal(space.status, 201);
   const inv = await owner.post(`/api/spaces/${space.body.space.id}/invites`, {});
   assert.equal(inv.status, 201);
-  assert.match(inv.body.code, /^J[0-9A-F]{8}$/);
+  assert.match(inv.body.code, /^J[0-9A-F]{12}$/);
+  assert.ok(inv.body.code.length >= 13);
 });

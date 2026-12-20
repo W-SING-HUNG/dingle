@@ -2,7 +2,7 @@
 
 > 适用范围：`server/**`（含 `server/engine/**` 算法引擎）、`tests/**`。
 > 后端为 Node.js 22 原生服务（`node:http` / `node:sqlite` / `node:crypto`，ESM，零第三方运行时依赖）。
-> 版本 1.2.0，文档日期 2026-12-17。本文描述当前版本的安全设计、防护边界与已知限制；测试基线数值以仓库内实际运行结果为准。
+> 版本 1.3.0，文档日期 2026-12-20。本文描述当前版本的安全设计、防护边界与已知限制；测试基线数值以仓库内实际运行结果为准。
 
 ## 1. 威胁模型
 
@@ -29,13 +29,13 @@
 
 可见性与权限按资源类型分层校验：
 
-| 资源                                                            | 防护                                                                                                              | 代码位置                                                   |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 决策详情 / 修改 / 删除 / 加入 / 投票 / 结束 / 结果 / SSE / 凭据 | `canViewDecision` 校验可见性（`link` 公开、`space` 限空间成员）；`canManageDecision` 校验创建者或空间 owner/admin | `server/service/decision.js`、`server/routes/decisions.js` |
-| 分账方案 GET / PATCH / DELETE                                   | 必须登录，且 `owner_id` 与当前用户一致；非所有者一律返回 404（不泄露方案是否存在）                                | `server/routes/splits.js` `requireOwner`                   |
-| 排班表 GET / solve / DELETE / ICS 导出                          | 同上，归属校验通过后才返回内容或生成 `.ics`                                                                       | `server/routes/schedules.js` `requireOwner`                |
-| 空间详情 / 邀请码 / 移除成员                                    | 成员身份由 `assertMember` 校验；生成邀请码需 owner/admin；移除成员仅 owner/admin 或本人退出；创建者不可被移除     | `server/service/space.js`、`server/routes/spaces.js`       |
-| 个人概览 / 本人决策 / 导出 / 注销                               | 一律要求登录态，未登录返回 401                                                                                    | `server/routes/me.js`                                      |
+| 资源                                                            | 防护                                                                                                                              | 代码位置                                                   |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 决策详情 / 修改 / 删除 / 加入 / 投票 / 结束 / 结果 / SSE / 凭据 | `canViewDecision` 校验可见性（`link` 公开、`space` 限空间成员）；`canManageDecision` 校验创建者或空间 owner/admin                 | `server/service/decision.js`、`server/routes/decisions.js` |
+| 分账方案 GET / PATCH / DELETE                                   | 必须登录，且 `owner_id` 与当前用户一致；非所有者一律返回 404（不泄露方案是否存在）                                                | `server/routes/splits.js` `requireOwner`                   |
+| 排班表 GET / PATCH / DELETE / ICS 导出                          | 同上，归属校验通过后才返回内容或生成 `.ics`                                                                                       | `server/routes/schedules.js` `requireOwner`                |
+| 空间详情 / 设置修改 / 邀请码 / 移除成员                         | 成员身份由 `assertMember` 校验；空间名称与用途修改、生成邀请码需 owner/admin；移除成员仅 owner/admin 或本人退出；创建者不可被移除 | `server/service/space.js`、`server/routes/spaces.js`       |
+| 个人概览 / 本人决策 / 导出 / 注销                               | 一律要求登录态，未登录返回 401                                                                                                    | `server/routes/me.js`                                      |
 
 状态码口径：未登录访问需要登录的资源返回 401；已登录但无权限访问他人资源，按 404 处理，不泄露资源是否存在；跨站写请求被拒绝返回 403。
 
@@ -66,20 +66,23 @@
 
 - 所有 SQL 走参数化绑定；动态 SQL 片段只拼接固定列名（白名单），用户值全部作为参数传入，不把用户值拼进 SQL 字符串。
 - JSON 请求体限制 512KB；解析后递归剥离 `__proto__` / `constructor` / `prototype` 危险键，数组长度上限 5000、嵌套深度上限 8。
+- 非空请求体的 `Content-Type` 不是 `application/json` 返回 415 `UNSUPPORTED_MEDIA_TYPE`；请求体不是合法 JSON 返回 400。
+- 文本字段经 `cleanText` 清洗：去除 C0 / DEL 控制符，单行归一、多行保留换行；参与者身份以 `(decision_id, COALESCE(user_id, guest_key))` 唯一表达式索引防重复加入。
 - 复核接口的选票数组上限 500 条，超出返回 400。
 - 业务校验覆盖：邮箱正则 + 长度、密码 8–72 位、昵称 ≤24 字、标题 2–80 字、选项 2–12 个、非法 deadline 归 `null` 等，分散在各路由与 `service/decision.js`。
 
 ### 2.6 限流与 SSE 上限
 
 - 内存令牌桶，键含 IP 或用户 ID；桶数量超过 1000 时清理过期项。
-- 已覆盖的昂贵/敏感端点：注册、登录、游客、建决策、投票、分账创建、排班创建、分账预览、排班预览、结果复核、空间加入。阈值与窗口见 `docs/CONTRACT.md` 第 6 节。
-- SSE 单决策订阅上限 100 人，超限返回 429；订阅关系保存在进程内存。
+- 已覆盖的昂贵/敏感端点：注册、登录、游客、建决策、投票、分账创建、排班创建、分账预览、排班预览、结果复核、空间加入、决策加入、本人数据导出、账号注销。阈值与窗口见 `docs/CONTRACT.md` 第 6 节；其中决策加入 20 次 / 60 秒 / IP，本人导出 10 次 / 60 秒 / 用户，注销 3 次 / 60 秒 / 用户。
+- 单决策参与者上限 200 人，超出返回 409；SSE 单决策订阅上限 100 人，超限返回 429；订阅关系保存在进程内存。
 - IP 识别：默认取直连 `remoteAddress`；只有显式设置 `DINGLE_TRUST_PROXY=1` 时才采信 `X-Forwarded-For`，防止伪造该头绕过按 IP 限流。
 
 ### 2.7 静态资源服务
 
 - 静态目录固定为 `dist/`；路径经 `normalize` + `join` + `resolve` 归一化后，校验必须落在静态目录内；隐藏文件（`.` 开头）不服务。
 - `/api/**` 与静态分支隔离：缺失的 API 返回 JSON 404，不会回退成 `index.html`。
+- 未知前端路径回退 `index.html` 但响应状态为 404 并带 `X-Robots-Tag: noindex`；带扩展名的缺失资源按静态资源 404 处理。`/robots.txt` 与 `/sitemap.xml` 为公开只读接口。
 - MIME 按扩展名映射，未知类型 `application/octet-stream`，配合 `nosniff`。
 
 ### 2.8 安全响应头
@@ -90,7 +93,10 @@
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Cross-Origin-Resource-Policy: same-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()`
+- 响应不携带 `X-Powered-By` 标识。
 
 CSP 说明：当前 `dist` 构建产物为外部同源模块脚本 + 外部 CSS，无内联可执行脚本；`style-src 'unsafe-inline'` 用于允许元素内联 `style`。`index.html` 里的 `ld+json` 是数据块，不被 CSP 当作脚本执行。若前端构建方式改为输出内联模块脚本，需同步放宽或调整 CSP。
 
@@ -127,10 +133,10 @@ CSP 说明：当前 `dist` 构建产物为外部同源模块脚本 + 外部 CSS�
 
 ## 4. 测试基线
 
-以下为版本 1.2.0 的记录基线，数值随版本实测更新，以仓库内实际运行结果为准：
+以下为版本 1.3.0 的记录基线，数值随版本实测更新，以仓库内实际运行结果为准：
 
-- 全量测试 165 例（算法引擎 84 + API/集成 81），全部通过；
-- V8 覆盖率：行 93.18%、分支 80.62%、函数 92.01%；
+- 全量测试 352 例（算法引擎 90 + API/集成 102 + 前端单元测试 160），全部通过；
+- V8 覆盖率：行 94.66%、分支 82.91%、函数 93.77%；
 - axe 可访问性扫描 34 个页面状态，0 违例。
 
 复现方式与 QA 产物目录见 `docs/verification.md`。
@@ -156,6 +162,7 @@ CSP 说明：当前 `dist` 构建产物为外部同源模块脚本 + 外部 CSS�
 | 小群体不保证 k-匿名             | 独特票型、少见选项组合仍可能被内容反推身份；这是匿名投票的固有限制，算法侧不做匿名化分组。                                                                                     |
 | SSE 订阅后不再二次鉴权          | 订阅建立时校验过可见性；订阅期间决策改为 `space` 可见或被取消，已在线的旧订阅者仍会收到本次连接内的推送。连接断开即解除。                                                      |
 | 游客记录无定时清理              | 未绑定用户的 `guests` 行按 365 天 Cookie 留存；接口有速率限制，但没有后台清理任务。                                                                                            |
+| 口令散列参数未显式调优          | 口令沿用 scrypt 默认参数散列，旧散列保持兼容；显式 CPU / 内存参数调优暂缓，待后续版本结合兼容性一并评估。                                                                      |
 | 会话 30 天内不轮换令牌          | 无活动过期机制外的二次刷新；令牌泄露后在有效期内有效。                                                                                                                         |
 | 引擎校验文案直接透出            | 分账/排班/选票的校验错误文案来自引擎，均为业务提示，不含文件路径或堆栈；后续如引擎抛出技术错误需在路由层再次兜底。                                                             |
 | `X-Forwarded-For` 默认不信任    | 只有 `DINGLE_TRUST_PROXY=1` 才采信；若部署在反向代理后面却没开这个开关，限流会按代理 IP 计数（所有用户共享一个桶），反之裸机暴露时开了会被伪造绕过。部署时二选一，不留中间态。 |

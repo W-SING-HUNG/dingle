@@ -103,7 +103,7 @@ test('槽位不传 need 时按 1 处理：能排班、可行且无未满足需�
   for (const a of r.assignments) assert.equal(a.memberIds.length, 1);
 });
 
-test('need 非法值仍报错：0 / 非整数 / 非数字 / 超过成员数', () => {
+test('需求人数非法值仍报错：0 / 非整数 / 非数字 / 超过成员数', () => {
   const members = [{ id: 'm1', name: '甲' }];
   const cases = [
     { id: 's1', date: '2026-12-16', need: 0 },
@@ -114,7 +114,26 @@ test('need 非法值仍报错：0 / 非整数 / 非数字 / 超过成员数', ()
   for (const slot of cases) {
     assert.throws(
       () => solveSchedule({ slots: [slot], members, availability: {}, rules: {}, seed: 1 }),
-      /need/
+      /需求人数/
     );
   }
+});
+
+test('纯函数：求解不修改传入的成员 / 时间段对象（含缺省 min/max、need 的情形）', () => {
+  const payload = {
+    slots: [
+      { id: 's1', label: '周一', date: '2026-12-16', skills: [] },
+      { id: 's2', label: '周二', date: '2026-12-17', skills: [] }
+    ],
+    members: [
+      { id: 'm1', name: '甲' },
+      { id: 'm2', name: '乙' }
+    ],
+    availability: {},
+    rules: { maxConsecutiveDays: 2 },
+    seed: 42
+  };
+  const snapshot = structuredClone(payload);
+  solveSchedule(payload);
+  assert.deepEqual(payload, snapshot);
 });

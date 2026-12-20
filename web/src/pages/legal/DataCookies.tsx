@@ -9,7 +9,7 @@ export default function DataCookies() {
       title="数据处理与 Cookie 说明"
       intro={
         <>
-          版本日期：2026-12-17。本说明对应「定了 Dingle」当前版本的实现事实，
+          版本日期：2026-12-20。本说明对应「定了 Dingle」当前版本的实现事实，
           数据存储、日志、备份与删除口径以服务端代码与部署脚本为准。联系方式：通过项目仓库 GitHub Issues
           联系，
           <a href="https://github.com/W-SING-HUNG/dingle/issues">github.com/W-SING-HUNG/dingle/issues</a>。
@@ -58,8 +58,10 @@ export default function DataCookies() {
               <tr>
                 <th scope="row">安全标记</th>
                 <td>
-                  HTTPS 部署环境下可通过环境变量 <code>DINGLE_COOKIE_SECURE=1</code> 置 <code>Secure</code>
-                  ；本地 HTTP 默认不置 <code>Secure</code>
+                  <code>Secure</code> 标记由环境变量 <code>DINGLE_COOKIE_SECURE</code> 控制：设为{' '}
+                  <code>1</code> 时置 <code>Secure</code>，设为 <code>0</code> 时关闭；留空时，仅当{' '}
+                  <code>DINGLE_TRUST_PROXY=1</code> 且反代透传的 <code>X-Forwarded-Proto</code> 为{' '}
+                  <code>https</code> 时才置 <code>Secure</code>。本地 HTTP 默认不置 <code>Secure</code>
                 </td>
               </tr>
               <tr>
@@ -101,9 +103,9 @@ export default function DataCookies() {
           <table className="legal-table">
             <thead>
               <tr>
-                <th>存储项</th>
-                <th>键名</th>
-                <th>用途</th>
+                <th scope="col">存储项</th>
+                <th scope="col">键名</th>
+                <th scope="col">用途</th>
               </tr>
             </thead>
             <tbody>

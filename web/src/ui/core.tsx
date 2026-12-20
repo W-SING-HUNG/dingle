@@ -2,6 +2,7 @@
  * UI Kit — 基础控件
  */
 import {
+  Children,
   cloneElement,
   forwardRef,
   isValidElement,
@@ -16,6 +17,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon';
 import { copyText } from '../lib/download';
 import { toast } from '../lib/toast';
@@ -95,14 +97,71 @@ export function Field({
 }) {
   const autoId = useId();
   const errId = `${autoId}-err`;
-  const forId = htmlFor || autoId;
+  const hintId = `${autoId}-hint`;
   const childProps = isValidElement(children) ? (children.props as Record<string, unknown>) : null;
   const childId = (childProps && typeof childProps.id === 'string' && childProps.id) || autoId;
+  const forId = htmlFor || childId;
+  // 只有真正的表单控件（input/select/textarea/button 或封装控件）才承接
+  // required / aria-invalid / aria-describedby；普通包装宿主元素不挂载控件 ARIA，
+  // 否则会把 aria-required 落到 div 上触发 aria-allowed-attr 违例。
+  const childType = isValidElement(children) ? children.type : null;
+  const hostTag = typeof childType === 'string' ? childType : null;
+  const isControl = !hostTag || ['input', 'select', 'textarea', 'button'].includes(hostTag);
+  // 包装宿主（如带切换按钮的密码框、选项组）不承接控件 ARIA：
+  // 把 id / required / aria-invalid / aria-describedby 递归落到内部第一个表单控件及所有表单控件上，
+  // 使 label 关联、错误播报与「聚焦首个 aria-invalid」在包装场景同样生效。
+  const ariaAttrs = (existing?: unknown): Record<string, unknown> => {
+    const merged = [
+      error ? errId : null,
+      hint ? hintId : null,
+      typeof existing === 'string' ? existing : null
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      ...(required ? { 'aria-required': true, required: true } : {}),
+      ...(error ? { 'aria-invalid': true } : {}),
+      ...(merged ? { 'aria-describedby': merged } : {})
+    };
+  };
+  const injectControlAria = (node: ReactNode, idState: { assigned: boolean }): ReactNode => {
+    if (!isValidElement(node)) return node;
+    const el = node as ReactElement<Record<string, unknown>>;
+    const props = el.props as Record<string, unknown>;
+    const type = el.type;
+    const isNativeControl = typeof type === 'string' && ['input', 'select', 'textarea'].includes(type);
+    if (isNativeControl || type === Input || type === Textarea || type === Select) {
+      const extra: Record<string, unknown> = { ...ariaAttrs(props['aria-describedby']) };
+      if (!idState.assigned && !props.id) {
+        extra.id = childId;
+        idState.assigned = true;
+      } else if (typeof props.id === 'string' && props.id) {
+        idState.assigned = true;
+      }
+      return cloneElement(el, extra);
+    }
+    if (typeof type === 'string' && props.children !== undefined) {
+      return cloneElement(
+        el,
+        {},
+        Children.map(props.children as ReactNode, (c) => injectControlAria(c, idState))
+      );
+    }
+    return el;
+  };
   const body = isValidElement(children)
-    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
-        id: childId,
-        ...(error ? { 'aria-describedby': errId, 'aria-invalid': true } : {})
-      })
+    ? isControl
+      ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+          id: childId,
+          ...ariaAttrs(childProps?.['aria-describedby'])
+        })
+      : cloneElement(
+          children as ReactElement<Record<string, unknown>>,
+          {},
+          Children.map((children.props as { children?: ReactNode }).children, (c) =>
+            injectControlAria(c, { assigned: false })
+          )
+        )
     : children;
   return (
     <div className={`dg-field ${className}`}>
@@ -120,7 +179,9 @@ export function Field({
           <Icon name="alert" size={13} /> {error}
         </span>
       ) : hint ? (
-        <span className="dg-hint">{hint}</span>
+        <span className="dg-hint" id={hintId}>
+          {hint}
+        </span>
       ) : null}
     </div>
   );
@@ -212,7 +273,11 @@ export function RadioCard({
   desc,
   disabled,
   children,
-  badge
+  badge,
+  mode = 'toggle',
+  checked,
+  tabIndex,
+  onKeyDown
 }: {
   active?: boolean;
   onClick?: () => void;
@@ -222,7 +287,13 @@ export function RadioCard({
   disabled?: boolean;
   children?: ReactNode;
   badge?: ReactNode;
+  /** toggle 为开关按钮（aria-pressed）；radio 为单选卡片（role=radio、aria-checked） */
+  mode?: 'toggle' | 'radio';
+  checked?: boolean;
+  tabIndex?: number;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
 }) {
+  const radio = mode === 'radio';
   return (
     <button
       type="button"
@@ -230,7 +301,11 @@ export function RadioCard({
       data-active={active ? 'true' : 'false'}
       onClick={onClick}
       disabled={disabled}
-      aria-pressed={active}
+      role={radio ? 'radio' : undefined}
+      aria-checked={radio ? Boolean(checked) : undefined}
+      aria-pressed={radio ? undefined : active}
+      tabIndex={tabIndex}
+      onKeyDown={onKeyDown}
     >
       {icon ? (
         <span className="dg-radiocard__icon">
@@ -325,6 +400,9 @@ export function Segmented<T extends string>({
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
+// body 滚动锁引用计数：多层弹窗同时存在时，全部关闭后才恢复滚动
+let scrollLockCount = 0;
+
 export function Modal({
   open,
   onClose,
@@ -344,11 +422,33 @@ export function Modal({
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  // onClose 多为调用方内联箭头函数；用 ref 保存最新回调，避免父组件重渲染导致副作用重跑、
+  // 背景 inert 反复开关与焦点被抢回弹窗首项。ref 同步放在 effect 中，避免渲染期写 ref。
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
     // 记录打开前焦点，关闭后归还
     prevFocusRef.current = document.activeElement as HTMLElement | null;
+
+    // 背景隔离：弹层之外的 body 子节点置 inert，关闭后恢复
+    const overlay = dialogRef.current?.closest<HTMLElement>('.dg-overlay') ?? null;
+    const bgNodes = Array.from(document.body.children).filter(
+      (el) => el !== overlay && !overlay?.contains(el)
+    );
+    bgNodes.forEach((el) => {
+      el.setAttribute('inert', '');
+      el.setAttribute('aria-hidden', 'true');
+    });
+
+    scrollLockCount += 1;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const focusIn = () => {
       const node = dialogRef.current;
       if (!node) return;
@@ -361,7 +461,7 @@ export function Modal({
       if (!node) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -388,17 +488,28 @@ export function Modal({
     return () => {
       window.cancelAnimationFrame(raf);
       document.removeEventListener('keydown', onKey, true);
+      bgNodes.forEach((el) => {
+        el.removeAttribute('inert');
+        el.removeAttribute('aria-hidden');
+      });
+      scrollLockCount -= 1;
+      if (scrollLockCount <= 0) {
+        scrollLockCount = 0;
+        document.body.style.overflow = prevOverflow;
+      }
       // 关闭后把焦点还给触发元素
       const prev = prevFocusRef.current;
       if (prev && typeof prev.focus === 'function') prev.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
-  return (
+  return createPortal(
+    /* 背景遮罩为纯视觉层：点击遮罩关闭由内部弹窗的关闭按钮与 Esc 键承担，
+       遮罩本身不提供键盘操作，故不补交互角色与 Tab 序列。 */
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       className="dg-overlay"
-      role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -408,22 +519,22 @@ export function Modal({
         className={`dg-modal ${wide ? 'dg-modal--wide' : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === 'string' ? title : '对话框'}
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : '对话框'}
         tabIndex={-1}
       >
         <IconButton name="x" label="关闭" className="dg-modal__close" onClick={onClose} />
-        {title ? <h4 className="dg-modal__title">{title}</h4> : null}
-        {desc ? <p className="dg-modal__desc">{desc}</p> : null}
-        <div className={title || desc ? 'stack-4' : ''} style={title || desc ? { marginTop: 16 } : undefined}>
-          {children}
-        </div>
-        {footer ? (
-          <div className="row row-2" style={{ marginTop: 24, justifyContent: 'flex-end' }}>
-            {footer}
-          </div>
+        {title ? (
+          <h4 id={titleId} className="dg-modal__title">
+            {title}
+          </h4>
         ) : null}
+        {desc ? <p className="dg-modal__desc">{desc}</p> : null}
+        <div className="dg-modal__body">{children}</div>
+        {footer ? <div className="dg-modal__footer">{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

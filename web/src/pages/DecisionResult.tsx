@@ -1,5 +1,5 @@
 /**
- * /d/:id/result — 可对外分享的「决定书」：结论、排名、矩阵、凭据、决定卡导出。
+ * /d/:id/result — 可对外分享的决策结果页：结论、排名、矩阵、凭据、决策卡导出。
  * 页面壳只做编排，结论与明细分别落在 decision/result/ 模块。
  */
 import { Link, navigate } from '../lib/router';
@@ -109,11 +109,11 @@ export default function DecisionResult({ id }: Props) {
         <div className="dg-detail-grid">
           <ResultDetails decision={decision} result={result} />
           <Card className="stack-4" padSm>
-            <h2 className="t-lg">决定卡</h2>
+            <h2 className="t-lg">决策卡</h2>
             <DecisionCardCanvas decision={decision} result={result} />
             <Panel className="stack-2">
               <div className="eyebrow">复核与导出</div>
-              <p className="t-sm muted">凭据包含选项、选票与结果哈希，可独立重算校验。</p>
+              <p className="t-sm muted">凭据包含选项、选票与结果哈希，可独立重算复核。</p>
               <div className="row row-2 wrap">
                 <Button
                   size="sm"

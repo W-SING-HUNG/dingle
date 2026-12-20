@@ -67,7 +67,7 @@ export default function Insights() {
     <div className="ins-page">
       <section className="ins-hero">
         <div className="page ins-hero__in">
-          <div className="eyebrow">公开洞察 · Public Insights</div>
+          <div className="eyebrow">公开洞察</div>
           <h1 className="ins-title">群体决策的公开运行记录</h1>
           <p className="ins-title__soft">仅展示匿名聚合数据与已公开的决策摘要。</p>
           <p className="ins-lede">
@@ -156,7 +156,7 @@ export default function Insights() {
               <EmptyState
                 icon="bar-chart"
                 title="近 14 天没有新选票"
-                desc="发起决策并收集选票后，这里会展示每天的选票数量。"
+                desc="发起决策并收集选票后，会按天展示选票数量。"
               />
             ) : (
               <ColumnChart data={columns} height={132} tone="var(--brand)" />
@@ -178,7 +178,7 @@ export default function Insights() {
               <EmptyState
                 icon="list"
                 title="暂无方法分布数据"
-                desc="发起一个决策，投完票后这里会按方法分布展示。"
+                desc="发起一个决策，投完票后按方法展示分布。"
                 action={
                   <Link href="/new">
                     <Button size="sm" variant="primary" icon="plus">
@@ -219,7 +219,7 @@ export default function Insights() {
                   <div>
                     <strong>群体偏好测试</strong>
                     <p className="t-sm muted">
-                      6 种方法各自有独立的计分逻辑，同批人、同批选项，换方法就能看出结论稳不稳。
+                      6 种方法各自有独立的计分逻辑，同一批人与选项，更换投票方法即可对比结论是否稳定。
                       排序投票会给出两两对比矩阵与 Condorcet 一致性判断。
                     </p>
                   </div>
@@ -242,7 +242,7 @@ export default function Insights() {
                   </span>
                   <div>
                     <strong>可复核的结论</strong>
-                    <p className="t-sm muted">每份结果附带算法版本与选票哈希；持凭据者可独立重算校验。</p>
+                    <p className="t-sm muted">每份结果附带算法版本与选票哈希；持凭据者可独立重算复核。</p>
                   </div>
                 </li>
               </ul>
@@ -279,7 +279,7 @@ export default function Insights() {
             <EmptyState
               icon="inbox"
               title="暂无公开的已结束决策"
-              desc="创建决策时把可见性设为「拿到链接的人」，结束后就会出现在这里。"
+              desc="创建决策时把可见性设为「拿到链接的人」，结束后会出现在本页公开列表。"
             />
           ) : (
             <div className="ins-cards">
@@ -292,7 +292,7 @@ export default function Insights() {
                   <h3 className="ins-sc__title">{it.title}</h3>
                   <div className="ins-sc__win">
                     <span className="t-xs muted">结果</span>
-                    <strong>{it.winnerLabel || '并列 / 未过半'}</strong>
+                    <strong>{it.winnerLabel || '暂无胜者'}</strong>
                   </div>
                   {it.explanation?.length ? (
                     <p className="ins-sc__why t-sm muted">{it.explanation[1] ?? it.explanation[0]}</p>

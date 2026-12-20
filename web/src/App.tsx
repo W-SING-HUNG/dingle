@@ -4,8 +4,7 @@ import { SessionProvider, useSession } from './lib/session';
 import { ToastHost } from './lib/toast';
 import { useTheme, THEME_LABEL } from './lib/theme';
 import { Icon } from './ui/Icon';
-import { Avatar } from './ui/layout';
-import { Skeleton } from './ui/layout';
+import { Avatar, Skeleton } from './ui/layout';
 import { useClickOutside, useOnline } from './lib/hooks';
 
 const Landing = lazy(() => import('./pages/Landing'));
@@ -82,17 +81,43 @@ function UserMenu() {
   const { user, loading, logout } = useSession();
   const [open, setOpen] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    const menu = menuRef.current;
+    const items = () => Array.from(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    items()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      const list = items();
+      if (list.length === 0) return;
+      const idx = list.indexOf(document.activeElement as HTMLElement);
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (e.key === 'Tab') {
+        setOpen(false);
+        return;
+      }
+      let next = -1;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = idx < 0 ? 0 : (idx + 1) % list.length;
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft')
+        next = idx < 0 ? list.length - 1 : (idx - 1 + list.length) % list.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = list.length - 1;
+      if (next < 0) return;
+      e.preventDefault();
+      list[next]?.focus();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    menu?.addEventListener('keydown', onKey);
+    return () => menu?.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (loading) return <span className="dg-skel" style={{ width: 32, height: 32, borderRadius: '50%' }} />;
+  if (loading) return <span className="usermenu__skeleton" />;
 
   if (!user) {
     return (
@@ -107,70 +132,45 @@ function UserMenu() {
     );
   }
 
+  const items = [
+    { label: '工作台', icon: 'home' as const, href: '/app' },
+    { label: '我的空间与决策', icon: 'grid' as const, href: '/me' },
+    { label: '结果复核', icon: 'shield' as const, href: '/verify' }
+  ];
+
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
+    <div ref={ref} className="usermenu">
       <button
-        className="row row-2"
+        ref={triggerRef}
+        className="usermenu__trigger"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="账号菜单"
-        style={{ padding: 2, borderRadius: 999 }}
       >
         <Avatar name={user.name} avatar={user.avatar} size="sm" />
-        <span
-          className="t-sm nowrap"
-          style={{ fontWeight: 600, maxWidth: 88, overflow: 'hidden', textOverflow: 'ellipsis' }}
-        >
-          {user.name}
-        </span>
+        <span className="usermenu__name">{user.name}</span>
         <Icon name="chevron-down" size={14} className="muted" />
       </button>
       {open ? (
-        <div
-          role="menu"
-          className="dg-card dg-card--pad-sm"
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 'calc(100% + 8px)',
-            width: 200,
-            padding: 8,
-            boxShadow: 'var(--sh-3)',
-            zIndex: 80
-          }}
-        >
-          <div className="t-xs muted" style={{ padding: '6px 10px' }}>
-            {user.email || '已登录'}
-          </div>
-          {[
-            { label: '工作台', icon: 'home' as const, href: '/app' },
-            { label: '我的空间与决定', icon: 'grid' as const, href: '/me' },
-            { label: '结果复核', icon: 'shield' as const, href: '/verify' }
-          ].map((it) => (
+        <div ref={menuRef} role="menu" className="usermenu__panel dg-card dg-card--pad-sm">
+          <div className="usermenu__email">{user.email || '已登录'}</div>
+          {items.map((it) => (
             <Link
               key={it.href}
               href={it.href}
               role="menuitem"
-              className="row row-2"
-              style={{ padding: '9px 10px', borderRadius: 8, fontSize: 'var(--t-sm)' }}
+              className="usermenu__item"
               onClick={() => setOpen(false)}
             >
               <Icon name={it.icon} size={16} />
               {it.label}
             </Link>
           ))}
-          <div className="hairline" style={{ margin: '6px 0' }} />
+          <div className="usermenu__divider hairline" />
           <button
             role="menuitem"
-            className="row row-2"
-            style={{
-              padding: '9px 10px',
-              borderRadius: 8,
-              fontSize: 'var(--t-sm)',
-              width: '100%',
-              color: 'var(--muted)'
-            }}
+            className="usermenu__item usermenu__item--danger"
             onClick={async () => {
               setOpen(false);
               await logout();
@@ -198,6 +198,11 @@ function TopBar() {
 
   useEffect(() => {
     if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const main = document.getElementById('main');
+    const prevInert = main?.getAttribute('inert');
+    main?.setAttribute('inert', '');
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMobileOpen(false);
@@ -207,7 +212,14 @@ function TopBar() {
     window.addEventListener('keydown', onKey);
     const first = panelRef.current?.querySelector<HTMLElement>('a, button');
     first?.focus();
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      if (main) {
+        if (prevInert == null) main.removeAttribute('inert');
+        else main.setAttribute('inert', prevInert);
+      }
+      window.removeEventListener('keydown', onKey);
+    };
   }, [mobileOpen]);
 
   return (
@@ -218,19 +230,17 @@ function TopBar() {
           <span>定了</span>
         </Link>
 
-        <nav className="row row-1 grow" style={{ marginLeft: 12, gap: 2 }} aria-label="主导航">
-          <div className="row row-1" style={{ gap: 2 }}>
-            {NAV.map((n) => (
-              <Link
-                key={n.href}
-                href={n.href}
-                className="dg-navlink nav-desktop"
-                aria-current={pathname === n.href ? 'page' : undefined}
-              >
-                {n.label}
-              </Link>
-            ))}
-          </div>
+        <nav className="dg-topbar__nav" aria-label="主导航">
+          {NAV.map((n) => (
+            <Link
+              key={n.href}
+              href={n.href}
+              className="dg-navlink nav-desktop"
+              aria-current={pathname === n.href ? 'page' : undefined}
+            >
+              {n.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="row row-2">
@@ -254,68 +264,39 @@ function TopBar() {
       </div>
 
       {mobileOpen ? (
-        <div
-          id="mobile-nav"
-          ref={panelRef}
-          className="nav-mobile"
-          style={{
-            position: 'absolute',
-            top: 'var(--nav-h)',
-            left: 0,
-            right: 0,
-            background: 'var(--surface)',
-            borderBottom: '1px solid var(--line)',
-            padding: '12px 16px 18px',
-            boxShadow: 'var(--sh-2)',
-            zIndex: 70
-          }}
-        >
+        <div id="mobile-nav" ref={panelRef} className="mobile-nav nav-mobile">
           <div className="stack-1">
             {NAV.map((n) => (
               <Link key={n.href} href={n.href} className="dg-navlink">
                 {n.label}
               </Link>
             ))}
-            <Link
-              href="/new"
-              className="dg-btn dg-btn--primary dg-btn--sm"
-              style={{ marginTop: 8, display: 'flex' }}
-            >
+            <Link href="/new" className="dg-btn dg-btn--primary dg-btn--sm mobile-nav__cta">
               <Icon name="plus" size={15} />
               发起决策
             </Link>
           </div>
         </div>
       ) : null}
-
-      <style>{`
-        .nav-mobile { display: none; }
-        @media (max-width: 760px) {
-          .nav-desktop { display: none !important; }
-          .nav-mobile { display: inline-flex; }
-        }
-      `}</style>
     </header>
   );
 }
 
 function Footer() {
   return (
-    <footer style={{ borderTop: '1px solid var(--line)', marginTop: 80, padding: '40px 0 56px' }}>
+    <footer className="dg-footer">
       <div className="page">
-        <div className="row-between wrap row-top" style={{ gap: 32 }}>
-          <div className="stack-2" style={{ maxWidth: 320 }}>
-            <div className="dg-brandmark" style={{ fontSize: 'var(--t-md)' }}>
-              <span className="dg-brandmark__glyph" style={{ width: 26, height: 26, fontSize: 13 }}>
-                定
-              </span>
+        <div className="row-between wrap row-top dg-footer__head">
+          <div className="stack-2 dg-footer__brand">
+            <div className="dg-brandmark dg-footer__brandmark">
+              <span className="dg-brandmark__glyph dg-footer__glyph">定</span>
               定了 Dingle
             </div>
-            <p className="t-sm muted" style={{ lineHeight: 1.7 }}>
+            <p className="t-sm muted dg-footer__desc">
               群体决策与公平分配引擎：收敛群体偏好，形成可复核的决策结论、分摊方案与排班表。
             </p>
           </div>
-          <div className="row wrap" style={{ gap: 56, alignItems: 'flex-start' }}>
+          <div className="row wrap dg-footer__cols">
             {[
               {
                 title: '产品',
@@ -349,10 +330,10 @@ function Footer() {
                 ]
               }
             ].map((col) => (
-              <div key={col.title} className="stack-2" style={{ minWidth: 96 }}>
+              <div key={col.title} className="stack-2 dg-footer__col">
                 <div className="eyebrow">{col.title}</div>
                 {col.links.map(([label, href]) => (
-                  <Link key={href} href={href} className="t-sm muted">
+                  <Link key={href} href={href} className="t-sm muted dg-footer__link">
                     {label}
                   </Link>
                 ))}
@@ -360,7 +341,7 @@ function Footer() {
             ))}
           </div>
         </div>
-        <div className="hairline" style={{ margin: '32px 0 16px' }} />
+        <div className="hairline dg-footer__divider" />
         <div className="row-between wrap t-xs muted">
           <span>© {new Date().getFullYear()} 定了 Dingle · 数据存储于本机 SQLite 实例</span>
           <span>决策算法：Schulze / Copeland / 最大余数法 / 约束求解</span>
@@ -397,20 +378,18 @@ function Router() {
   }, [pathname]);
 
   return (
-    <>
+    <Suspense
+      fallback={
+        <div className="page route-fallback">
+          <Skeleton lines={8} />
+        </div>
+      }
+    >
       <main id="main" ref={mainRef} tabIndex={-1}>
-        <Suspense
-          fallback={
-            <div className="page" style={{ paddingBlock: '40px' }}>
-              <Skeleton lines={4} />
-            </div>
-          }
-        >
-          <Comp {...(matched?.params || {})} />
-        </Suspense>
+        <Comp {...(matched?.params || {})} />
       </main>
       {isFooter ? <Footer /> : null}
-    </>
+    </Suspense>
   );
 }
 

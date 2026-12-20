@@ -89,7 +89,9 @@ export function useDecisionActions(
 
   const thresholdHint = useMemo(() => {
     if (!decision || decision.method !== 'yes_no') return undefined;
-    const parts = [THRESHOLD_META[decision.settings.threshold]];
+    const parts: string[] = [];
+    const threshold = THRESHOLD_META[decision.settings.threshold];
+    if (threshold) parts.push(threshold);
     if (decision.settings.quorumPct > 0) parts.push(`参与率需 ≥ ${decision.settings.quorumPct}%`);
     return parts.join('，');
   }, [decision]);

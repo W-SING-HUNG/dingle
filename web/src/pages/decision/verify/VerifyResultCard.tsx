@@ -18,7 +18,7 @@ function shortHash(hash: string | null | undefined): string {
 
 export function VerifyResultCard({ result }: { result: VerifyResult }) {
   return (
-    <Card className="stack-3" padSm>
+    <Card className="stack-3" padSm role="status" aria-live="polite" aria-atomic="true">
       <div className="row row-2 wrap">
         {result.valid ? (
           <Badge tone="jade" icon="check-circle">

@@ -12,6 +12,8 @@
  *   node scripts/loadtest.mjs
  *   BASE=http://127.0.0.1:8787 TOTAL=2000 CONC=100 node scripts/loadtest.mjs
  *
+ * 注意：登录接口默认限流 20 次/分钟/IP；默认 TOTAL=1000 时登录场景会出现大量 429
+ * （429 不计失败，但该场景的 rps / 延迟受限流影响）。
  * 输出：每项 rps、p50/p90/p95/p99/max、状态码分布。有 5xx 或连接错误时退出码为 1。
  */
 import http from 'node:http';

@@ -52,6 +52,34 @@ server.stdout.on('data', (d) => (serverLog += d));
 server.stderr.on('data', (d) => (serverLog += d));
 
 let failed = 0;
+let cleaned = false;
+
+/** 收尾：终止服务子进程并删除独立临时库；幂等，可被正常流程与信号处理器复用。 */
+function cleanup() {
+  if (cleaned) return;
+  cleaned = true;
+  try {
+    server.kill('SIGTERM');
+  } catch {
+    /* 忽略 */
+  }
+  try {
+    rmSync(tmp, { recursive: true, force: true });
+  } catch {
+    /* 忽略 */
+  }
+}
+
+// 进程被中断时同样回收子进程与临时库，避免端口与临时文件残留。
+process.once('SIGINT', () => {
+  cleanup();
+  process.exit(130);
+});
+process.once('SIGTERM', () => {
+  cleanup();
+  process.exit(143);
+});
+
 try {
   let healthy = false;
   for (let i = 0; i < 60; i += 1) {
@@ -83,13 +111,12 @@ try {
   console.error(String(err));
   failed += 1;
 } finally {
-  server.kill('SIGTERM');
+  cleanup();
   await sleep(300);
   try {
     server.kill('SIGKILL');
   } catch {
     /* 忽略 */
   }
-  rmSync(tmp, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

@@ -1,10 +1,54 @@
 /**
- * 六种投票方式的选票面板。父组件持有 draft 与提交逻辑，这里只负责交互与展示。
- * 键盘可达：排序上移/下移按钮；所有控件有 label / aria-label。
+ * 六种投票方式的选票面板。父组件持有 draft 与提交逻辑，本模块只负责交互与展示。
+ * 单选 / 表决按 APG Radio Group 模式实现：组内仅当前选中项进入 Tab 序列，
+ * 方向键循环移动并选中，Home / End 跳转首尾；排序上移 / 下移按钮同样键盘可达。
  */
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Button, IconButton, Input, Chip, Panel } from '../../ui';
 import type { DecisionOption } from './types';
+
+interface RadioItem<T extends string> {
+  id: T;
+  label: string;
+  note?: string;
+}
+
+/**
+ * 单选组键盘与焦点管理（APG Radio Group）。
+ * 焦点随方向键移动并同步选中；未选中任何项时，首项进入 Tab 序列。
+ */
+function useRadioGroup<T extends string>(
+  items: readonly RadioItem<T>[],
+  value: T | null,
+  onSelect: (id: T) => void
+) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeIndex = items.findIndex((i) => i.id === value);
+  const hasValue = activeIndex >= 0;
+
+  const focusItem = (index: number) => {
+    const item = items[index];
+    if (!item) return;
+    onSelect(item.id);
+    refs.current[index]?.focus();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = items.length - 1;
+    let next = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = index === last ? 0 : index + 1;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = index === 0 ? last : index - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    if (next < 0) return;
+    event.preventDefault();
+    focusItem(next);
+  };
+
+  const tabIndexFor = (index: number) => (hasValue ? (index === activeIndex ? 0 : -1) : index === 0 ? 0 : -1);
+
+  return { refs, onKeyDown, tabIndexFor };
+}
 
 /* ------------------------------ 单选 ------------------------------ */
 
@@ -19,20 +63,26 @@ export function SingleChoicePanel({
   onSelect: (id: string) => void;
   disabled?: boolean;
 }) {
+  const radio = useRadioGroup(options, selected, onSelect);
   return (
     <div className="stack-2" role="radiogroup" aria-label="选择一个选项">
-      {options.map((opt) => {
+      {options.map((opt, i) => {
         const active = selected === opt.id;
         return (
           <button
+            ref={(el) => {
+              radio.refs.current[i] = el;
+            }}
             key={opt.id}
             type="button"
             disabled={disabled}
             role="radio"
             aria-checked={active}
+            tabIndex={radio.tabIndexFor(i)}
             className="dg-vote-card"
             data-active={active}
             onClick={() => onSelect(opt.id)}
+            onKeyDown={(e) => radio.onKeyDown(e, i)}
           >
             <span className="dg-vote-card__radio" aria-hidden="true" />
             <span className="grow">
@@ -196,6 +246,7 @@ export function ScorePanel({
       {options.map((opt) => {
         const raw = scores[opt.id];
         const has = raw != null && raw !== undefined;
+        const valueText = has ? `${raw} 分` : '未打分';
         return (
           <div key={opt.id} className="dg-score-row">
             <div className="row-between">
@@ -211,6 +262,7 @@ export function ScorePanel({
                 max={100}
                 step={1}
                 aria-label={`${opt.label} 评分滑杆`}
+                aria-valuetext={valueText}
                 disabled={disabled}
                 value={has ? raw : 0}
                 onChange={(e) => onScore(opt.id, Number(e.target.value))}
@@ -286,36 +338,31 @@ export function BudgetPanel({
                 aria-label={`${opt.label} 减少 1 点`}
                 disabled={disabled || v <= 0}
                 onClick={() => onAlloc(opt.id, Math.max(0, v - 1))}
-              >
-                1
-              </Button>
+              />
               <Button
                 size="sm"
                 variant="quiet"
+                icon="minus"
                 aria-label={`${opt.label} 减少 10 点`}
-                disabled={disabled || v <= 0}
+                disabled={disabled || v < 10}
                 onClick={() => onAlloc(opt.id, Math.max(0, v - 10))}
-              >
-                −10
-              </Button>
+              />
               <Button
                 size="sm"
                 variant="secondary"
+                icon="plus"
                 aria-label={`${opt.label} 增加 1 点`}
                 disabled={disabled || over}
                 onClick={() => onAlloc(opt.id, v + 1)}
-              >
-                +1
-              </Button>
+              />
               <Button
                 size="sm"
                 variant="secondary"
+                icon="plus"
                 aria-label={`${opt.label} 增加 10 点`}
                 disabled={disabled || over}
                 onClick={() => onAlloc(opt.id, v + 10)}
-              >
-                +10
-              </Button>
+              />
             </div>
           </div>
         );
@@ -326,6 +373,12 @@ export function BudgetPanel({
 }
 
 /* ------------------------------ 表决 ------------------------------ */
+
+const YES_NO_ITEMS = [
+  { id: 'yes', label: '赞成', desc: '同意通过' },
+  { id: 'no', label: '反对', desc: '不通过' },
+  { id: 'abstain', label: '弃权', desc: '不表态' }
+] as const;
 
 export function YesNoPanel({
   value,
@@ -338,11 +391,7 @@ export function YesNoPanel({
   disabled?: boolean;
   hint?: string;
 }) {
-  const options = [
-    { id: 'yes', label: '赞成', desc: '同意通过' },
-    { id: 'no', label: '反对', desc: '不通过' },
-    { id: 'abstain', label: '弃权', desc: '不表态' }
-  ] as const;
+  const radio = useRadioGroup(YES_NO_ITEMS, value, onSelect);
   return (
     <div className="stack-2">
       {hint ? (
@@ -351,18 +400,23 @@ export function YesNoPanel({
         </Panel>
       ) : null}
       <div className="grid g3" role="radiogroup" aria-label="表决态度">
-        {options.map((opt) => {
+        {YES_NO_ITEMS.map((opt, i) => {
           const active = value === opt.id;
           return (
             <button
+              ref={(el) => {
+                radio.refs.current[i] = el;
+              }}
               key={opt.id}
               type="button"
               disabled={disabled}
               role="radio"
               aria-checked={active}
+              tabIndex={radio.tabIndexFor(i)}
               className="dg-vote-card dg-yn-card"
               data-active={active}
               onClick={() => onSelect(opt.id)}
+              onKeyDown={(e) => radio.onKeyDown(e, i)}
             >
               <span className="dg-vote-card__title">{opt.label}</span>
               <span className="dg-vote-card__note">{opt.desc}</span>

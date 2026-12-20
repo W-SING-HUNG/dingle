@@ -12,6 +12,7 @@ import type {
   SplitPayload
 } from './types';
 
+/** 四类分配方式的展示名，与编辑器分段、工具栏选项一一对应。 */
 export const KIND_LABEL: Record<Kind, string> = {
   bill: 'AA 分账',
   share: '权重分摊',
@@ -66,9 +67,9 @@ export function sampleDraft(): Draft {
     },
     assign: {
       items: [
-        { id: 'i1', label: '车位 1' },
-        { id: 'i2', label: '车位 2' },
-        { id: 'i3', label: '车位 3' }
+        { id: 'i1', label: '座位 1' },
+        { id: 'i2', label: '座位 2' },
+        { id: 'i3', label: '座位 3' }
       ],
       members: [
         { id: 'm1', name: '阿航' },
@@ -111,6 +112,11 @@ export function yuanOfCents(cents: unknown): string {
 
 export type SplitBuildPayload = BillPayload | SharePayload | AssignPayload | RentPayload;
 
+/**
+ * 按分配方式把草稿换算为提交 payload；金额以元字符串换算为分整数。
+ * @param kind 当前分配方式
+ * @param d 编辑态草稿
+ */
 export function buildPayload(kind: Kind, d: Draft): SplitBuildPayload {
   if (kind === 'bill') {
     return {
@@ -154,12 +160,16 @@ export function buildPayload(kind: Kind, d: Draft): SplitBuildPayload {
   };
 }
 
-/** 已保存方案的 payload 回填草稿；缺字段回落为空，不混入示例数据。 */
+/**
+ * 已保存方案的 payload 回填草稿；缺字段回落为空结构，不混入示例数据。
+ * @param kind 已存方案的分配方式
+ * @param payload 服务端回读的 payload，可能为 null 或缺字段
+ */
 export function draftFromPayload(kind: Kind, payload: SplitPayload | null | undefined): Draft {
   const d = emptyDraft();
   if (!payload) return d;
   if (kind === 'bill') {
-    const p = payload as Partial<BillPayload>;
+    const p: Partial<BillPayload> = payload;
     d.bill.members = (p.members || []).map((m) => ({ id: m.id, name: m.name || '' }));
     d.bill.expenses = (p.expenses || []).map((e) => ({
       id: e.id,
@@ -169,7 +179,7 @@ export function draftFromPayload(kind: Kind, payload: SplitPayload | null | unde
       participants: [...(e.participants || [])]
     }));
   } else if (kind === 'share') {
-    const p = payload as Partial<SharePayload>;
+    const p: Partial<SharePayload> = payload;
     d.share.totalYuan = yuanOfCents(p.totalCents);
     d.share.unit = p.unit || '';
     d.share.members = (p.members || []).map((m) => ({
@@ -178,12 +188,12 @@ export function draftFromPayload(kind: Kind, payload: SplitPayload | null | unde
       weight: String(m.weight ?? 1)
     }));
   } else if (kind === 'assign') {
-    const p = payload as Partial<AssignPayload>;
+    const p: Partial<AssignPayload> = payload;
     d.assign.items = (p.items || []).map((i) => ({ id: i.id, label: i.label || '' }));
     d.assign.members = (p.members || []).map((m) => ({ id: m.id, name: m.name || '' }));
-    d.assign.preferences = JSON.parse(JSON.stringify(p.preferences || {})) as Record<string, string[]>;
+    d.assign.preferences = structuredClone(p.preferences || {});
   } else if (kind === 'rent') {
-    const p = payload as Partial<RentPayload>;
+    const p: Partial<RentPayload> = payload;
     d.rent.rooms = (p.rooms || []).map((r) => ({
       id: r.id,
       label: r.label || '',

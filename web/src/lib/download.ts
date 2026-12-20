@@ -2,6 +2,7 @@
  * 浏览器端下载与复制工具：统一处理 Blob 下载、ObjectURL 回收与剪贴板降级。
  */
 
+/** 触发浏览器下载 Blob；ObjectURL 与临时链接在下载启动后 1 秒回收，避免提前释放中断下载 */
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -11,17 +12,18 @@ export function downloadBlob(blob: Blob, filename: string) {
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
-  // 立即回收会让部分浏览器（Safari）取消尚未开始的下载，延迟到下载启动后再释放
   window.setTimeout(() => {
     URL.revokeObjectURL(url);
     a.remove();
   }, 1000);
 }
 
-export function downloadText(text: string, filename: string, mime = 'application/json;charset=utf-8') {
+/** 以指定 MIME 类型下载纯文本；仅供本模块 downloadJson 复用 */
+function downloadText(text: string, filename: string, mime = 'application/json;charset=utf-8') {
   downloadBlob(new Blob([text], { type: mime }), filename);
 }
 
+/** 序列化 JSON 并下载为缩进文本文件 */
 export function downloadJson(data: unknown, filename: string) {
   downloadText(JSON.stringify(data, null, 2), filename, 'application/json;charset=utf-8');
 }

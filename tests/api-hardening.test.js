@@ -214,7 +214,7 @@ test('截止后投票返回 410 GONE', async () => {
     options: [{ label: '甲' }, { label: '乙' }]
   });
   const id = made.body.decision.id;
-  // 直接把截止时间改成过去（不在此之前读详情，避免读路径自动关闭先把决策置为 closed）
+  // 将截止时间置为过去；先不读取详情，避免读路径惰性自动关闭把决策先置为 closed。
   db.prepare('UPDATE decisions SET deadline = ? WHERE id = ?').run('2020-01-01T00:00:00.000Z', id);
   const ballot = await member.put(`/api/decisions/${id}/ballot`, { payload: { optionId: 'o1' } });
   assert.equal(ballot.status, 410);

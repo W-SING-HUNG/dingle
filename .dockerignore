@@ -10,6 +10,14 @@ data/
 # QA 报告与截图（不进镜像）
 qa-reports/
 
+# 覆盖率与测试产物
+coverage/
+
+# 本地环境文件（保留示例模板）
+.env
+.env.*
+!.env.example
+
 # 日志
 *.log
 

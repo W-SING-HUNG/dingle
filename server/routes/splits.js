@@ -2,7 +2,16 @@
  * 公平分配路由（AA 分账 / 权重分摊 / 物品分配 / 房租分摊）。
  */
 import { all, get, run, logEvent } from '../db.js';
-import { bad, HttpError, notFound, rateLimit, unauthorized, safeJsonParse } from '../http.js';
+import {
+  HttpError,
+  bad,
+  cleanDeep,
+  cleanText,
+  notFound,
+  rateLimit,
+  unauthorized,
+  safeJsonParse
+} from '../http.js';
 import { computeSplit } from '../engine/fairness.js';
 import { assertMember } from '../service/space.js';
 
@@ -20,17 +29,17 @@ function requireUser(ctx) {
   return ctx.user;
 }
 
-/** 归属校验：非所有者一律按 404 处理，不泄露方案是否存在 */
+/** 归属校验：非所有者一律按 404 处理，不泄露方案是否存在。 */
 function requireOwner(row, user) {
   if (!user) throw unauthorized('请先登录');
-  if (row.owner_id !== user.id) throw notFound('这个方案不存在');
+  if (row.owner_id !== user.id) throw notFound('该方案不存在或已被删除');
 }
 
 function compute(kind, payload) {
   try {
     return computeSplit(kind, payload);
   } catch (err) {
-    throw bad(err?.message || '计算出错了，请检查输入');
+    throw bad(err?.message || '计算出错，请检查输入');
   }
 }
 
@@ -65,23 +74,25 @@ export function register(router) {
   router.post('/api/splits', (ctx) => {
     const user = requireUser(ctx);
     if (!rateLimit(`split:${user.id}`, 30, 60_000)) {
-      throw new HttpError(429, 'RATE_LIMITED', '提交过于频繁');
+      throw new HttpError(429, 'RATE_LIMITED', '提交过于频繁，请稍后再试');
     }
     const kind = String(ctx.body.kind || '');
-    if (!KINDS.includes(kind)) throw bad(`不支持的分配类型：仅支持 ${KINDS.join(' / ')}`);
-    const title = String(ctx.body.title || '').trim() || KIND_LABEL[kind];
+    if (!KINDS.includes(kind))
+      throw bad(`不支持的分配类型：仅支持 ${KINDS.map((k) => KIND_LABEL[k]).join(' / ')}`);
+    const title = cleanText(ctx.body.title).trim() || KIND_LABEL[kind];
     if (title.length > 60) throw bad('标题最多 60 个字');
     const payload = ctx.body.payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw bad('缺少分配数据：payload 必须是对象，按类型包含 members、expenses / items / rooms 等字段');
+      throw bad('缺少分配数据：请提交成员、支出 / 物品 / 房间等完整字段');
     }
     let spaceId = null;
     if (ctx.body.spaceId != null && ctx.body.spaceId !== '') {
       spaceId = String(ctx.body.spaceId);
-      if (spaceId.length > 64) throw bad('spaceId 格式不合法');
+      if (spaceId.length > 64) throw bad('空间标识不合法');
       assertMember(spaceId, user.id);
     }
-    const result = compute(kind, payload);
+    const cleanedPayload = cleanDeep(payload);
+    const result = compute(kind, cleanedPayload);
     const id = globalThis.crypto.randomUUID();
     const now = new Date().toISOString();
     run(
@@ -92,7 +103,7 @@ export function register(router) {
       spaceId,
       kind,
       title,
-      JSON.stringify(payload),
+      JSON.stringify(cleanedPayload),
       JSON.stringify(result),
       now,
       now
@@ -103,7 +114,7 @@ export function register(router) {
 
   router.get('/api/splits/:id', (ctx) => {
     const row = get('SELECT * FROM splits WHERE id = ?', ctx.params.id);
-    if (!row) throw notFound('这个方案不存在');
+    if (!row) throw notFound('该方案不存在或已被删除');
     requireOwner(row, ctx.user);
     ctx.json(200, { split: dto(row) });
   });
@@ -111,13 +122,19 @@ export function register(router) {
   router.patch('/api/splits/:id', (ctx) => {
     const user = requireUser(ctx);
     const row = get('SELECT * FROM splits WHERE id = ?', ctx.params.id);
-    if (!row) throw notFound('这个方案不存在');
+    if (!row) throw notFound('该方案不存在或已被删除');
     requireOwner(row, user);
-    const payload = ctx.body.payload || safeJsonParse(row.payload_json, {});
+    const payload = cleanDeep(ctx.body.payload || safeJsonParse(row.payload_json, {}));
     const result = compute(row.kind, payload);
+    let title = row.title;
+    if (ctx.body.title !== undefined) {
+      const cleanedTitle = cleanText(ctx.body.title).trim();
+      if (cleanedTitle.length > 60) throw bad('标题最多 60 个字');
+      if (cleanedTitle) title = cleanedTitle;
+    }
     run(
       'UPDATE splits SET title = ?, payload_json = ?, result_json = ?, updated_at = ? WHERE id = ?',
-      String(ctx.body.title ?? row.title).slice(0, 60),
+      title,
       JSON.stringify(payload),
       JSON.stringify(result),
       new Date().toISOString(),
@@ -129,16 +146,16 @@ export function register(router) {
   router.del('/api/splits/:id', (ctx) => {
     const user = requireUser(ctx);
     const row = get('SELECT * FROM splits WHERE id = ?', ctx.params.id);
-    if (!row) throw notFound('这个方案不存在');
+    if (!row) throw notFound('该方案不存在或已被删除');
     requireOwner(row, user);
     run('DELETE FROM splits WHERE id = ?', row.id);
     ctx.json(200, { ok: true });
   });
 
-  /** 只算不存：用于编辑器实时预览 */
+  /** 只算不存：供编辑器实时预览。 */
   router.post('/api/splits/preview', (ctx) => {
     if (!rateLimit(`split-preview:${ctx.ip}`, 30, 60_000)) {
-      throw new HttpError(429, 'RATE_LIMITED', '计算太频繁');
+      throw new HttpError(429, 'RATE_LIMITED', '计算过于频繁，请稍后再试');
     }
     const kind = String(ctx.body.kind || '');
     if (!KINDS.includes(kind)) throw bad('不支持的分配类型');

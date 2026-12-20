@@ -6,14 +6,12 @@
 #   1. 校验备份文件：SQLite 文件头 + PRAGMA integrity_check，不通过直接非零退出；
 #   2. 若服务仍在写库（主库存在 -wal 兄弟文件），默认中止，不留下任何副作用；
 #   3. 覆盖前先把当前主库另存为 pre-restore-<时间戳>.db（可回滚）；
-#   4. 替换主库，并删除旧的 -wal / -shm 兄弟文件（快照已把 WAL 折进主库）。
+#   4. 替换主库，并删除对应 -wal / -shm 兄弟文件（快照已把 WAL 折进主库）。
 #
-# 注意：恢复前应先停掉服务（容器场景：先 docker compose stop / 另起一次性容器执行）。
-# 确需在线恢复时显式设置 FORCE_RESTORE=1（不推荐，有写坏库的风险）。
+# 恢复前须先停止服务（容器场景：docker compose stop，或另起一次性容器执行）。
+# 确需在线恢复时显式设置 FORCE_RESTORE=1；在线恢复存在写坏库的风险。
 #
-# 快照与校验逻辑放在 deploy/sqlite-tools.mjs，不内嵌进 shell 引号：
-# 内嵌写法在 bash 下会被单引号截断（SQL 里的 '...' 会提前闭合 shell 字符串），
-# Node 收到残缺代码后报 ERR_SQLITE_ERROR。
+# 快照与校验逻辑置于 deploy/sqlite-tools.mjs，SQL 字符串不经过 shell 引号解析，避免单引号截断。
 #
 # 可配置环境变量：
 #   DINGLE_DB       主库路径，默认 /app/data/dingle.db
@@ -57,7 +55,7 @@ fi
 echo "[restore] 备份文件校验通过：$BACKUP_FILE"
 
 if [ -f "$DINGLE_DB" ]; then
-  # 2) 服务可能仍在写库的拦截：放在任何写操作之前，避免中止时留下半成品
+  # 2) 写库状态拦截：置于任何写操作之前，避免中止时产生未完成的写入
   if [ -f "${DINGLE_DB}-wal" ] && [ "$FORCE_RESTORE" != "1" ]; then
     echo "[restore] 错误：检测到 ${DINGLE_DB}-wal 仍存在，服务可能还在运行。" >&2
     echo "[restore] 请先停止服务再恢复；确需强行恢复请设置 FORCE_RESTORE=1。" >&2

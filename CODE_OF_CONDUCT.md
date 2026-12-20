@@ -26,7 +26,7 @@
 
 ## 报告
 
-如遇到违规行为，请通过项目仓库 GitHub Issues 私下联系维护者（<https://github.com/W-SING-HUNG/dingle/issues>），并附上时间、上下文与截图。我们会在 5 个工作日内回复，并对报告者的身份保密。
+如遇到违规行为，请通过仓库的[私密漏洞报告通道](https://github.com/W-SING-HUNG/dingle/security/advisories/new) 私下提交（标题注明「行为准则」，仅维护者可见），或通过 [GitHub @W-SING-HUNG](https://github.com/W-SING-HUNG) 联系维护者；请勿在公开 Issue 中披露敏感细节。报告请附上时间、上下文与截图。我们会在 5 个工作日内回复，并对报告者的身份保密。
 
 ## 适用范围
 

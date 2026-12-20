@@ -64,7 +64,7 @@
 .dg-btn--secondary {
   --btn-bg: var(--surface);
   --btn-fg: var(--ink);
-  --btn-bd: var(--line-2);
+  --btn-bd: var(--control-border);
 }
 .dg-btn--secondary:hover {
   --btn-bd: var(--ink);
@@ -84,7 +84,7 @@
 .dg-btn--quiet {
   --btn-bg: transparent;
   --btn-fg: var(--muted);
-  --btn-bd: var(--line);
+  --btn-bd: var(--control-border);
 }
 .dg-btn--quiet:hover {
   --btn-fg: var(--ink);
@@ -100,12 +100,12 @@
 }
 .dg-btn--danger:hover {
   --btn-bg: var(--danger);
-  --btn-fg: #fff;
+  --btn-fg: var(--danger-contrast);
 }
 
 .dg-btn--jade {
   --btn-bg: var(--jade);
-  --btn-fg: #fff;
+  --btn-fg: var(--jade-contrast);
 }
 
 .dg-btn--sm {
@@ -216,7 +216,7 @@
 .dg-select {
   width: 100%;
   padding: 11px var(--s-4);
-  border: var(--bw) solid var(--line-2);
+  border: var(--bw) solid var(--control-border);
   border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
@@ -288,9 +288,9 @@
 }
 .dg-check input {
   appearance: none;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--line-strong);
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--control-border);
   border-radius: 5px;
   background: var(--surface);
   cursor: pointer;
@@ -308,19 +308,19 @@
 .dg-check input:checked::after {
   content: '';
   position: absolute;
-  left: 5px;
-  top: 2px;
-  width: 5px;
-  height: 9px;
+  left: 7px;
+  top: 3px;
+  width: 6px;
+  height: 11px;
   border: solid var(--paper);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
 .dg-check input[type='radio']:checked::after {
-  left: 4px;
-  top: 4px;
-  width: 6px;
-  height: 6px;
+  left: 5px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
   border: none;
   border-radius: 50%;
   background: var(--paper);
@@ -346,7 +346,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--knob);
   box-shadow: var(--sh-1);
   transition: transform var(--dur) var(--ease);
 }
@@ -363,7 +363,7 @@
   align-items: flex-start;
   gap: var(--s-3);
   padding: var(--s-4);
-  border: var(--bw) solid var(--line-2);
+  border: var(--bw) solid var(--control-border);
   border-radius: var(--r-md);
   background: var(--surface);
   cursor: pointer;
@@ -538,7 +538,7 @@
   gap: 6px;
   height: 32px;
   padding: 0 14px;
-  border: var(--bw) solid var(--line-2);
+  border: var(--bw) solid var(--control-border);
   border-radius: var(--r-full);
   font-size: var(--t-sm);
   color: var(--ink-2);
@@ -568,7 +568,7 @@
   place-items: center;
   font-size: calc(var(--av-size) * 0.36);
   font-weight: 700;
-  color: #fff;
+  color: var(--av-fg);
   flex: none;
   overflow: hidden;
   letter-spacing: 0;
@@ -639,10 +639,28 @@
   color: var(--ink);
   box-shadow: var(--sh-1);
 }
+.dg-tabs__count {
+  margin-left: 6px;
+  opacity: 0.6;
+}
+
+/* 区块标题 */
+.section-head {
+  align-items: flex-end;
+}
+.section-head__body {
+  max-width: 720px;
+}
+.section-head__title {
+  font-size: var(--t-2xl);
+}
+.section-head__desc {
+  font-size: var(--t-md);
+}
 
 .dg-segment {
   display: flex;
-  border: var(--bw) solid var(--line-2);
+  border: var(--bw) solid var(--control-border);
   border-radius: var(--r-sm);
   overflow: hidden;
 }
@@ -694,6 +712,12 @@
 .dg-progress--lg {
   height: 12px;
 }
+.dg-voteprog {
+  min-width: 120px;
+}
+.dg-voteprog__count {
+  font-weight: 700;
+}
 
 /* ============================ 空状态 ============================ */
 
@@ -724,6 +748,9 @@
   color: var(--muted);
   max-width: 340px;
   line-height: var(--lh-normal);
+}
+.dg-empty__action {
+  margin-top: var(--s-2);
 }
 
 /* ============================ 骨架 ============================ */
@@ -788,6 +815,15 @@
   color: var(--muted);
   margin-top: var(--s-2);
 }
+.dg-modal__body {
+  margin-top: var(--s-4);
+}
+.dg-modal__footer {
+  display: flex;
+  gap: var(--s-2);
+  justify-content: flex-end;
+  margin-top: var(--s-6);
+}
 
 /* 移动端底部抽屉 */
 @media (max-width: 620px) {
@@ -837,11 +873,11 @@
 }
 .dg-toast--error {
   background: var(--danger);
-  color: #fff;
+  color: var(--danger-contrast);
 }
 .dg-toast--success {
   background: var(--jade-600);
-  color: #fff;
+  color: var(--jade-contrast);
 }
 /* 暗色下这两类提示改用浅底深字，避免白字压在亮色填充上 */
 :root[data-theme='dark'] .dg-toast--success {
@@ -942,6 +978,26 @@
 .dg-bar--jade[data-lead='true'] .dg-bar__fill {
   background: var(--jade);
 }
+.dg-bar__lead {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 5px;
+  background: var(--brand);
+  color: var(--brand-contrast);
+  font-size: 10px;
+  font-weight: 800;
+}
+.dg-bar--jade .dg-bar__lead {
+  background: var(--jade);
+  color: var(--jade-contrast);
+}
+.dg-bar__rank {
+  min-width: 18px;
+  font-size: var(--t-xs);
+}
 
 /* ============================ 结果横幅 ============================ */
 
@@ -972,17 +1028,44 @@
 }
 .dg-verdict--brand {
   background: var(--brand);
-  color: #fff;
+  color: var(--brand-contrast);
 }
 .dg-verdict--brand .dg-verdict__label {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--brand-contrast);
 }
 .dg-verdict--jade {
   background: var(--jade);
-  color: #fff;
+  color: var(--jade-contrast);
 }
 .dg-verdict--jade .dg-verdict__label {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--jade-contrast);
+}
+.dg-verdict__sub {
+  margin-top: var(--s-3);
+  font-size: var(--t-sm);
+  line-height: 1.6;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+/* 统计数字 */
+.dg-stat__num {
+  font-size: var(--t-2xl);
+  font-weight: 800;
+  letter-spacing: var(--ls-tight);
+  line-height: 1.1;
+  color: var(--ink);
+}
+.dg-stat--brand .dg-stat__num {
+  color: var(--brand);
+}
+.dg-stat--jade .dg-stat__num {
+  color: var(--jade);
+}
+.dg-stat__unit {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  margin-left: 4px;
+  color: var(--muted);
 }
 
 /* ============================ 提示气泡 ============================ */
@@ -1051,7 +1134,7 @@
 .dg-step[data-state='done'] .dg-step__num {
   background: var(--jade);
   border-color: var(--jade);
-  color: #fff;
+  color: var(--jade-contrast);
 }
 .dg-step__line {
   width: 24px;
@@ -1193,6 +1276,10 @@
   color: var(--muted-2);
 }
 /* 原生表格版两两对比矩阵（结果页）：可被读屏按行/列朗读 */
+.dg-matrix-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
 .dg-matrix-table {
   border-collapse: collapse;
   width: 100%;
@@ -1309,4 +1396,147 @@
   outline: 2px solid var(--brand);
   outline-offset: 2px;
   border-radius: var(--r-sm);
+}
+
+/* ============================ 用户菜单 ============================ */
+
+.usermenu {
+  position: relative;
+}
+.usermenu__skeleton {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--paper-2);
+}
+.usermenu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px;
+  border-radius: 999px;
+}
+.usermenu__name {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.usermenu__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 200px;
+  padding: 8px;
+  box-shadow: var(--sh-3);
+  z-index: 80;
+}
+.usermenu__email {
+  font-size: var(--t-xs);
+  color: var(--muted);
+  padding: 6px 10px;
+}
+.usermenu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: var(--t-sm);
+}
+.usermenu__item--danger {
+  color: var(--muted);
+}
+.usermenu__divider {
+  margin: 6px 0;
+}
+
+/* ============================ 顶栏移动端导航 ============================ */
+
+.dg-topbar__nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 12px;
+  flex: 1;
+}
+.mobile-nav {
+  position: absolute;
+  top: var(--nav-h);
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 16px 18px;
+  box-shadow: var(--sh-2);
+  z-index: 70;
+}
+.mobile-nav__cta {
+  margin-top: 8px;
+  display: flex;
+}
+.nav-mobile {
+  display: none;
+}
+@media (max-width: 760px) {
+  .nav-desktop {
+    display: none !important;
+  }
+  .nav-mobile {
+    display: inline-flex;
+  }
+  .mobile-nav.nav-mobile {
+    display: block;
+  }
+}
+
+/* ============================ 路由回退骨架 ============================ */
+
+.route-fallback {
+  min-height: max(62vh, 440px);
+  padding-block: 40px;
+}
+
+/* ============================ 页脚 ============================ */
+
+.dg-footer {
+  border-top: 1px solid var(--line);
+  margin-top: 80px;
+  padding: 40px 0 56px;
+}
+.dg-footer__head {
+  gap: 32px;
+}
+.dg-footer__brand {
+  max-width: 320px;
+}
+.dg-footer__brandmark {
+  font-size: var(--t-md);
+}
+.dg-footer__glyph {
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+.dg-footer__desc {
+  line-height: 1.7;
+}
+.dg-footer__cols {
+  gap: 56px;
+  align-items: flex-start;
+}
+.dg-footer__col {
+  min-width: 96px;
+}
+.dg-footer__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.dg-footer__divider {
+  margin: 32px 0 16px;
 }

@@ -42,7 +42,7 @@ flowchart TB
 
 - **前端 `web/src/`**：页面壳、路由、会话与主题、业务页面与设计系统；不持有服务端可信判定，所有权限与可见性由后端复核。
 - **路由层 `server/routes/`**：认证、空间、决策、分账、排班、洞察、个人中心七组路由；负责参数读取、可见性与归属校验、响应组装。
-- **服务层 `server/service/`**：决策与空间的业务规则，包括设置归一化、可见性判定、参与者与选票查询、列表批量预取、DTO 组装。
+- **服务层 `server/service/`**：决策与空间的业务规则，包括设置归一化、可见性判定、参与者与选票查询、列表批量预取与空间统计批量聚合（`batchSpaceStats`、公开样例 `GROUP BY` 聚合）、DTO 组装。
 - **算法引擎 `server/engine/`**：纯函数、可单测；`rank.js` 计票与解释，`fairness.js` 分账分摊分配，`schedule.js` 排班求解，`hash.js` 确定性序列化与 SHA-256。
 - **数据层 `server/db.js`**：`node:sqlite` 连接、建表、语句缓存、事务、审计事件写入。
 - **实时层 `server/sse.js`**：按决策 id 维护订阅者集合，心跳与事件广播。
@@ -71,7 +71,7 @@ flowchart TB
 
 ### 索引
 
-高频查询路径建索引：决策按所有者 / 空间、参与者按决策 / 用户、选票按决策 / 参与者、事件按引用 / 参与者、成员按用户、分账与排班按所有者。语句按 SQL 文本缓存，上限 256 条，按插入顺序淘汰最旧条目。
+高频查询路径建索引：决策按所有者 / 空间、参与者按决策 / 用户、选票按决策 / 参与者、事件按引用 / 参与者、成员按用户、分账与排班按所有者。参与者身份以 `(decision_id, COALESCE(user_id, guest_key))` 唯一表达式索引约束，防止同一身份重复加入。语句按 SQL 文本缓存，上限 256 条，按插入顺序淘汰最旧条目。审计事件按 `DINGLE_EVENT_RETENTION_DAYS`（默认 180 天）在启动时与每日定时清理。
 
 ## 3. 关键数据流
 
@@ -116,6 +116,15 @@ flowchart TB
 
 业务数据层统一处理加载、空态、无权限、已截止、已取消等分支；动作提交带进行中锁，避免双击穿透；所有请求带 `AbortController`，卸载或切换路由后丢弃未完成结果。
 
+### 前端测试、构建与可访问性
+
+- 前端单元测试使用 Vitest + Testing Library（jsdom），覆盖页面逻辑、草稿校验与工具库；ESLint 接入 `eslint-plugin-jsx-a11y` 检查 TSX。
+- 构建以 Vite `manualChunks` 拆出 `react-vendor` 依赖包；页面按路由 `React.lazy` 分包。
+- 可访问性按 WAI-ARIA APG 收口：对话框门户挂载、焦点陷阱、Esc 关闭与焦点归还、背景 `inert` 与滚动锁引用计数；菜单按钮与单选组支持方向键 / Home / End 与 roving tabindex；标签页关联 `aria-controls` / `aria-labelledby`；控件边框令牌对比度 ≥3:1，`focus-visible` 为 2px 品牌色，触控目标 ≥24px。
+- 公开资源含 `og.png`（1200×630）、`icon-192.png`、`icon-512.png`、`apple-touch-icon.png`（180×180）与 manifest；入口 HTML 注入 canonical、`og:url` 绝对地址与 LD+JSON 元数据。
+- 请求基础库：退出登录清理游客身份；需要登录的接口在未登录时做 SPA 跳转；`fetchBlob` 复用统一的超时与取消语义；空响应抛出 `BAD_RESPONSE`。
+- 布局稳定性（CLS，1440×900、冷缓存、4 倍 CPU 降速、PerformanceObserver）：`/` 0.012、`/pricing` 0.001、`/insights` 0.040，均低于 0.1。
+
 ## 5. SSE 与重连策略
 
 ### 服务端
@@ -152,10 +161,12 @@ flowchart TB
 
 ### 输入与输出防护
 
-- 请求体剥离原型污染危险键（`__proto__` / `constructor` / `prototype`），限制嵌套深度与数组长度；请求体上限 512KB。
+- 请求体剥离原型污染危险键（`__proto__` / `constructor` / `prototype`），限制嵌套深度与数组长度；请求体上限 512KB；非 JSON 请求体返回 415，非法 JSON 返回 400；文本字段经 `cleanText` 清洗控制符。
+- 未知前端路径回退 `index.html` 但返回 404 并带 `X-Robots-Tag: noindex`；带扩展名的缺失资源按静态 404 处理；未知 `/api` 路径返回 JSON 404。
+- 响应 JSON 超过 1024B 且客户端接受 gzip 时按协商压缩，附带 `Vary: Accept-Encoding`。
 - 静态资源做路径穿越校验，不服务隐藏文件（`.env`、`.git` 等）。
 - 写接口校验 `Origin`，缺失时回退校验 `Referer`；两个头都缺失时判定为非浏览器客户端放行。
-- 安全响应头：CSP（`default-src 'self'`、`object-src 'none'`、`frame-ancestors 'none'` 等）、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`X-Frame-Options: DENY`、`Permissions-Policy`。
+- 安全响应头：CSP（`default-src 'self'`、`object-src 'none'`、`frame-ancestors 'none'` 等）、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`X-Frame-Options: DENY`、`Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Resource-Policy: same-origin`、`Permissions-Policy`（含 `interest-cohort=()`）；响应不携带 `X-Powered-By`。
 
 ### 隐私边界
 

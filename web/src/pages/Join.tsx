@@ -33,7 +33,7 @@ export default function Join({ code }: { code?: string }) {
         if (cancelled) return;
         setPhase('done');
         setAlreadyMember(!res.joined);
-        toast.success(res.joined ? `已加入 ${res.space.name}` : `你已是 ${res.space.name} 的成员`);
+        toast.success(res.joined ? `已加入 ${res.space.name}` : `已是 ${res.space.name} 的成员`);
         await refresh();
         timer = window.setTimeout(() => {
           if (!cancelled) navigate(`/space/${res.space.id}`, { replace: true });
@@ -74,7 +74,7 @@ export default function Join({ code }: { code?: string }) {
           <Icon name="users" size={28} />
         </div>
         <h1 className="ws-join__title">加入空间邀请</h1>
-        <p className="ws-join__desc">登录或注册后，凭邀请码加入空间，参与投票、分账与排班。</p>
+        <p className="ws-join__desc">登录或注册后，凭邀请码加入空间，参与投票、分配与排班。</p>
         <div className="ws-link-box" style={{ marginTop: 20, maxWidth: 320, marginInline: 'auto' }}>
           <Icon name="key" size={14} className="muted" />
           <span className="ws-link-box__url">{code}</span>
@@ -110,7 +110,7 @@ export default function Join({ code }: { code?: string }) {
         <div className="ws-join__art" style={{ background: 'var(--jade-50)', color: 'var(--jade)' }}>
           <Icon name="check-circle" size={28} />
         </div>
-        <h1 className="ws-join__title">{alreadyMember ? '你已是该空间成员' : '加入成功'}</h1>
+        <h1 className="ws-join__title">{alreadyMember ? '已是该空间成员' : '加入成功'}</h1>
         <p className="ws-join__desc">{alreadyMember ? '无需重复加入，即将进入空间。' : '即将进入空间。'}</p>
       </div>
     );

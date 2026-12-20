@@ -9,7 +9,7 @@ export default function Privacy() {
       title="隐私政策"
       intro={
         <>
-          版本日期：2026-12-17。本政策适用于「定了 Dingle」（以下简称“本服务”）的当前版本，由「定了 Dingle
+          版本日期：2026-12-20。本政策适用于「定了 Dingle」（以下简称“本服务”）的当前版本，由「定了 Dingle
           项目组」（维护者：翁成航 / Chenghang Weng，以下简称“项目组”）发布并履行。联系方式：通过项目仓库
           GitHub Issues 联系，
           <a href="https://github.com/W-SING-HUNG/dingle/issues">github.com/W-SING-HUNG/dingle/issues</a>。
@@ -44,7 +44,7 @@ export default function Privacy() {
           <ul>
             <li>
               <strong>选票内容</strong>
-              ：参与者提交的表决数据，按投票方法分别为单选选项、批准选项集合、排序序列、评分、预算分配或赞成/反对/弃权。
+              ：参与者提交的表决数据，按投票方法分别为单选选项、批准选项集合、排序序列、评分、预算投票或赞成/反对/弃权。
             </li>
             <li>
               <strong>参与信息</strong>：参与者标识、加入时间、改票记录与修订版本。
@@ -83,7 +83,7 @@ export default function Privacy() {
       <Section title="二、信息的使用目的">
         <p>本服务收集的信息用于以下用途：</p>
         <ol>
-          <li>提供投票、表决、公平分摊与约束排班功能，并计算可复核的结果与凭据。</li>
+          <li>提供投票、表决、公平分配与约束排班功能，并计算可复核的结果与凭据。</li>
           <li>维护账号身份与参与状态，支撑空间成员管理与邀请加入流程。</li>
           <li>实施安全防护，包括跨站请求校验、越权访问校验、请求频率限制与原型污染防护。</li>
           <li>

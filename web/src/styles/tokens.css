@@ -1,6 +1,6 @@
 /* ==========================================================================
    定了 Dingle — 设计令牌
-   页面只允许使用这里的变量，禁止写死颜色/间距。
+   页面只允许使用本文件定义的变量，禁止写死颜色/间距。
    ========================================================================== */
 
 :root {
@@ -24,6 +24,8 @@
   --line: #e7dfd3;
   --line-2: #d5c9b8;
   --line-strong: #c2b4a1;
+  /* 交互控件边框：对相邻表面 ≥3:1（WCAG 1.4.11）；卡片装饰细线仍用 --line 系列 */
+  --control-border: #8f7f6b;
 
   /* 轨道 / 进度填充：跨页统一口径 */
   --track: #e8dfd2;
@@ -43,6 +45,7 @@
   --jade-600: #0b5646;
   --jade-100: #d6e8e1;
   --jade-50: #e9f2ee;
+  --jade-contrast: #ffffff;
 
   /* ---- 色彩：黄铜（提醒/次级标记） ---- */
   --gold: #8a5f16;
@@ -55,8 +58,13 @@
   --warn-bg: #fbf0d8;
   --danger: #b3261e;
   --danger-bg: #fbe6e4;
+  --danger-contrast: #ffffff;
   --info: #1f4f8a;
   --info-bg: #e6eef8;
+
+  /* 实心彩色底上的头像首字 / 开关圆点前景 */
+  --av-fg: #ffffff;
+  --knob: #ffffff;
 
   /* ---- 字体 ---- */
   --font-sans:
@@ -164,6 +172,7 @@
   --line: #342d27;
   --line-2: #443a31;
   --line-strong: #5a4c40;
+  --control-border: #857463;
 
   --track: #3a322b;
   --track-fill: #e6dccf;
@@ -179,6 +188,7 @@
   --jade-600: #6ac9ad;
   --jade-100: #1e3d34;
   --jade-50: #172b25;
+  --jade-contrast: #0c211b;
 
   --gold: #d9a44a;
   --gold-100: #3d3018;
@@ -188,8 +198,12 @@
   --warn-bg: #33280f;
   --danger: #ff7b72;
   --danger-bg: #3a1a17;
+  --danger-contrast: #1a0d0a;
   --info: #8fb6ea;
   --info-bg: #16233a;
+
+  --av-fg: #ffffff;
+  --knob: #ffffff;
 
   --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --sh-2: 0 2px 8px rgba(0, 0, 0, 0.45);

@@ -21,9 +21,10 @@ RUN npm run build
 
 # ---------- 运行时阶段 ----------
 # 基础镜像选型：node:22-slim（Debian / glibc），不用 alpine。
-# 原因：node:sqlite 是 Node 内置原生模块，早期在 alpine（musl）上存在加载/兼容问题；
-# slim 基于 Debian，glibc 运行更稳，镜像体积也可接受。
-# 版本要求：node:sqlite 自 Node 22.5.0 内置，镜像里 node 版本必须 >= 22.5.0。
+# 原因：node:sqlite 是 Node 内置原生模块，在 musl 环境下加载兼容性不确定；
+# slim 基于 Debian / glibc，运行更稳，镜像体积也可接受。
+# 版本要求：运行时 node:sqlite 自 Node 22.5.0 内置；构建/测试工具链（Vite 7 / Vitest 5）需 >= 22.12.0。
+# node:22-slim 当前主版本满足两项要求。
 # 上线前可执行：docker run --rm node:22-slim node -v 核对主版本。
 FROM node:22-slim AS runtime
 

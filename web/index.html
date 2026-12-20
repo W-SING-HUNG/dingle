@@ -9,10 +9,11 @@
       content="定了是一款群体决策与公平分配引擎：覆盖就餐、团建、房租分摊、值班排班等事项，通过链接收集群体投票，生成可复核的结果与凭据。"
     />
     <meta name="keywords" content="群体决策,投票,排序投票,公平分配,AA分账,排班,宿舍,团建,业委会表决" />
-    <meta name="theme-color" content="#faf7f2" />
+    <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141110" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
     <meta property="og:type" content="website" />
@@ -22,24 +23,37 @@
       property="og:description"
       content="群体决策与公平分配引擎：排序投票用 Schulze 算法、AA 分账用最少转账笔数、排班用约束求解。结果可独立复核。"
     />
-    <meta property="og:image" content="/og.svg" />
+    <meta property="og:image" content="/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="定了 Dingle 产品封面：群体决策与公平分配" />
     <meta property="og:locale" content="zh_CN" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="定了 Dingle — 群体决策与公平分配引擎" />
     <meta name="twitter:description" content="群体决策与公平分配引擎：通过链接发起表决，结果可独立复核。" />
+    <meta name="twitter:image" content="/og.png" />
+    <meta name="twitter:image:alt" content="定了 Dingle 产品封面：群体决策与公平分配" />
 
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "定了 Dingle",
+        "url": "/",
+        "image": "/og.png",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Web",
         "inLanguage": "zh-CN",
         "description": "群体决策与公平分配引擎：排序投票、AA 分账、公平分配、约束排班，结果可复核。",
+        "publisher": {
+          "@type": "Organization",
+          "name": "定了 Dingle",
+          "url": "/",
+          "logo": "/icon-512.png"
+        },
         "offers": {
           "@type": "Offer",
-          "price": "0",
+          "price": 0,
           "priceCurrency": "CNY"
         },
         "featureList": [

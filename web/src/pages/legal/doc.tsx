@@ -6,8 +6,8 @@ import type { ReactNode } from 'react';
 import { useDocTitle } from '../../lib/hooks';
 import './legal.css';
 
-const EFFECTIVE_DATE = '2026-12-17';
-const VERSION = 'v1.2.0';
+const EFFECTIVE_DATE = '2026-12-20';
+const VERSION = 'v1.3.0';
 
 export function LegalDoc({
   title,

@@ -4,13 +4,13 @@ import { contentHash } from './hash.js';
 const METHODS = ['single_choice', 'approval', 'ranking', 'score', 'budget', 'yes_no'];
 const VERSION = '1.0.0';
 
-/** 校验选项列表：空、重复、超 12 个、空 ID。返回错误信息或 null。 */
+/** 校验选项列表：空、重复、超 12 个、空标识。返回错误信息或 null。 */
 function validateOptions(options) {
   if (!Array.isArray(options) || options.length === 0) return '选项为空';
   if (options.length > 12) return '选项不能超过 12 个';
   const ids = options.map((o) => o && o.id);
-  if (ids.some((id) => typeof id !== 'string' || id === '')) return '选项 ID 不能为空';
-  if (new Set(ids).size !== ids.length) return '选项 ID 重复';
+  if (ids.some((id) => typeof id !== 'string' || id === '')) return '选项标识不能为空';
+  if (new Set(ids).size !== ids.length) return '选项标识重复';
   return null;
 }
 
@@ -31,7 +31,7 @@ function good() {
 export function validateBallot(method, options, payload, opts = {}) {
   const optErr = validateOptions(options);
   if (optErr) return bad(optErr);
-  if (!METHODS.includes(method)) return bad(`未知投票方式：${method}`);
+  if (!METHODS.includes(method)) return bad('未知投票方式');
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return bad('选票内容必须是对象');
   const maxPoints = Number(opts.maxPoints ?? 100);
   const ids = new Set(options.map((o) => o.id));
@@ -48,7 +48,7 @@ export function validateBallot(method, options, payload, opts = {}) {
       if (new Set(payload.optionIds).size !== payload.optionIds.length) return bad('选票选项重复');
       return good();
     case 'ranking':
-      // 允许部分排名（拖拽子集）：已排名者按首选在前，未排名者在成对对比中记为平手/垫底。
+      // 允许只排部分选项：已排名者按首选在前，未排名者在成对对比中记为平手/垫底。
       if (!Array.isArray(payload.ranked) || payload.ranked.length === 0) return bad('排序结果必须是非空数组');
       if (payload.ranked.some((id) => !hasId(id))) return bad('选票包含无效选项');
       if (new Set(payload.ranked).size !== payload.ranked.length) return bad('排序选项重复');
@@ -62,18 +62,19 @@ export function validateBallot(method, options, payload, opts = {}) {
       return good();
     }
     case 'budget': {
-      if (!payload.allocations || typeof payload.allocations !== 'object') return bad('预算分配必须是对象');
+      if (!payload.allocations || typeof payload.allocations !== 'object')
+        return bad('预算投票的点数分配不完整');
       const entries = Object.entries(payload.allocations);
       let sum = 0;
       for (const [id, v] of entries) {
-        if (!hasId(id)) return bad('预算包含无效选项');
-        if (typeof v !== 'number' || !Number.isInteger(v)) return bad('预算点数必须是 0 以上整数');
-        if (v < 0) return bad('预算点数不能为负');
-        if (v > maxPoints) return bad('单项预算点数不能超过上限');
+        if (!hasId(id)) return bad('预算投票包含无效选项');
+        if (typeof v !== 'number' || !Number.isInteger(v)) return bad('预算投票的点数必须为非负整数');
+        if (v < 0) return bad('预算投票的点数不能为负');
+        if (v > maxPoints) return bad('预算投票的单项点数不能超过上限');
         sum += v;
       }
-      if (entries.length === 0 || sum === 0) return bad('预算分配总额不能为 0');
-      if (sum > maxPoints) return bad(`预算分配总额不能超过 ${maxPoints} 点`);
+      if (entries.length === 0 || sum === 0) return bad('预算投票的点数总额不能为 0');
+      if (sum > maxPoints) return bad(`预算投票的点数总额不能超过 ${maxPoints} 点`);
       return good();
     }
     case 'yes_no':
@@ -417,15 +418,19 @@ function buildIntegrity(decisionId, method, options, filtered, built, now, setti
   };
 }
 
-/** 汇总一次决策的完整计票结果。input: {decisionId,method,options,ballots,settings,invited,now} */
+/**
+ * 汇总一次决策的完整计票结果。
+ * @param {object} input { decisionId, method, options, ballots, settings, invited, now }
+ * @returns {object} 计数、排序、胜者、通过状态、成对矩阵、一致性标记、解释与完整性哈希
+ */
 export function tally(input = {}) {
   const decisionId = input.decisionId ?? null;
   const method = input.method ?? 'single_choice';
   const options = Array.isArray(input.options) ? input.options : [];
   const rawBallots = Array.isArray(input.ballots) ? input.ballots : [];
   const settings = input.settings ?? {};
-  // 受邀人数优先取显式入参，其次取 settings.invited（服务层把参与者总数放在这里），
-  // 最后才回落到"已投票数"——否则法定人数永远按 100% 参与率判定，门槛形同虚设。
+  // 受邀人数优先级：显式入参 > settings.invited（服务层参与者总数）> 已投票数；
+  // 回落已投票数会使法定人数恒按 100% 参与率判定，校验失效。
   const invitedRaw = input.invited ?? Number(settings.invited);
   const invited = Number.isFinite(invitedRaw) && invitedRaw > 0 ? invitedRaw : rawBallots.length;
   const maxPoints = Number(settings.maxPoints ?? 100);

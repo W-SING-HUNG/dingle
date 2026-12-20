@@ -1,6 +1,6 @@
 # 数据处理与 Cookie 说明
 
-> 版本日期：2026-12-17。本说明对应「定了 Dingle」当前版本的实现事实，数据存储、日志、备份与删除口径以服务端代码与部署脚本为准。联系方式：通过项目仓库 GitHub Issues 联系，<https://github.com/W-SING-HUNG/dingle/issues>。
+> 版本日期：2026-12-20。本说明对应「定了 Dingle」当前版本的实现事实，数据存储、日志、备份与删除口径以服务端代码与部署脚本为准。联系方式：通过项目仓库 GitHub Issues 联系，<https://github.com/W-SING-HUNG/dingle/issues>。
 
 ## 一、数据存储位置
 

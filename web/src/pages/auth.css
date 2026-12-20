@@ -64,6 +64,10 @@
   padding-top: var(--s-1);
 }
 .auth-switch button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-block: 2px;
   color: var(--brand);
   font-weight: 650;
   margin-left: 4px;
@@ -77,6 +81,10 @@
   line-height: 1.6;
 }
 .auth-foot-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-block: 2px;
   color: var(--ink-3);
   text-decoration: underline;
   text-underline-offset: 3px;

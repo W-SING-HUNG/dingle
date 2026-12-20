@@ -75,7 +75,7 @@ export function SplitViz() {
   const nodes = [
     { id: 'm1', name: '阿航', x: 36, y: 78 },
     { id: 'm2', name: '大文', x: 214, y: 32 },
-    { id: 'm3', name: '妙莹', x: 214, y: 124 }
+    { id: 'm3', name: '小满', x: 214, y: 124 }
   ];
   const arrows = [
     { from: 'm1', to: 'm3', label: '¥18' },
@@ -88,7 +88,7 @@ export function SplitViz() {
       viewBox="0 0 250 156"
       className="md-viz__svg"
       role="img"
-      aria-label="三人 AA 分账转账示意图：阿航付给妙莹 18 元，大文付给妙莹 6 元，共两笔结清"
+      aria-label="三人 AA 分账转账示意图：阿航付给小满 18 元，大文付给小满 6 元，共两笔结清"
     >
       <defs>
         <marker
@@ -140,11 +140,11 @@ export function SplitViz() {
 /* ---------------- 排班：7 天 × 4 人 ---------------- */
 
 const DAYS = ['一', '二', '三', '四', '五', '六', '日'];
-const PEOPLE = ['阿航', '妙莹', '大文', '小周'];
+const PEOPLE = ['阿航', '小满', '大文', '小周'];
 /* 格子值：人名或空；1 表示该成员这天不可用 */
 const GRID: Record<string, Record<number, { who?: string; off?: boolean }>> = {
   阿航: { 0: {}, 1: { who: '阿航' }, 2: {}, 3: { off: true }, 4: {}, 5: { who: '阿航' }, 6: {} },
-  妙莹: { 0: { who: '妙莹' }, 1: {}, 2: { off: true }, 3: {}, 4: { who: '妙莹' }, 5: {}, 6: {} },
+  小满: { 0: { who: '小满' }, 1: {}, 2: { off: true }, 3: {}, 4: { who: '小满' }, 5: {}, 6: {} },
   大文: { 0: {}, 1: { off: true }, 2: { who: '大文' }, 3: {}, 4: {}, 5: {}, 6: { who: '大文' } },
   小周: { 0: { off: true }, 1: {}, 2: {}, 3: { who: '小周' }, 4: { off: true }, 5: { who: '小周' }, 6: {} }
 };

@@ -101,7 +101,7 @@ export default function Decision({ id }: Props) {
 
   const openJoin = () => {
     if (!user && !settings.guestAllowed) {
-      toast.error('这个决策只允许已登录用户参与');
+      toast.error('该决策仅允许已登录用户参与');
       return;
     }
     if (!user) {
@@ -152,18 +152,16 @@ export default function Decision({ id }: Props) {
           <div className="stack-4">
             <VotePanelCard
               decision={decision}
-              draft={ballot.draft}
-              editing={ballot.editing}
-              voteError={ballot.voteError}
-              submitPending={submit.pending}
-              joinPending={join.pending}
-              canVote={canVote}
-              showLogin={showLogin}
-              onPatch={ballot.patch}
-              onStartEditing={ballot.startEditing}
-              onVote={() => submit.run()}
-              onJoin={openJoin}
-              onLogin={() => navigate(`/login?next=${encodeURIComponent(`/d/${id}`)}`)}
+              ballot={{ draft: ballot.draft, editing: ballot.editing, voteError: ballot.voteError }}
+              pending={{ submit: submit.pending, join: join.pending }}
+              flags={{ canVote, showLogin }}
+              actions={{
+                onPatch: ballot.patch,
+                onStartEditing: ballot.startEditing,
+                onVote: () => submit.run(),
+                onJoin: openJoin,
+                onLogin: () => navigate(`/login?next=${encodeURIComponent(`/d/${id}`)}`)
+              }}
               thresholdHint={thresholdHint}
             />
             <ParticipationCard decision={decision} />

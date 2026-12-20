@@ -75,11 +75,13 @@ export function AlgoExplainer() {
 
   const winnerIdx = method === 'plurality' ? calc.pluralityIdx : calc.rankingIdx;
   const winner = OPTIONS[winnerIdx];
+  const opponents = OPTIONS.map((_, i) => i).filter((i) => i !== winnerIdx);
+  const [firstOpp, secondOpp] = opponents;
 
   const note =
     method === 'plurality'
       ? `多数制仅统计第一选择：${winner.label} 获得 ${calc.first[winnerIdx]} 张第一选择，即为胜者；将其排在最后的有 ${TOTAL - calc.first[winnerIdx]} 人。`
-      : `两两对比里，${winner.label} 对甲 ${calc.p[winnerIdx][0] ?? 0}:${calc.p[0][winnerIdx] ?? 0}、对丙 ${calc.p[winnerIdx][2] ?? 0}:${calc.p[2][winnerIdx] ?? 0}，每场都赢，是 Condorcet 胜者；Schulze 沿最强路径排序，选出它。`;
+      : `两两对比里，${winner.label} 对 ${OPTIONS[firstOpp].label} ${calc.p[winnerIdx][firstOpp] ?? 0}:${calc.p[firstOpp][winnerIdx] ?? 0}、对 ${OPTIONS[secondOpp].label} ${calc.p[winnerIdx][secondOpp] ?? 0}:${calc.p[secondOpp][winnerIdx] ?? 0}，每场都赢，是 Condorcet 胜者；Schulze 沿最强路径排序，选出它。`;
 
   return (
     <div className="md-algo" aria-label="投票规则对比示意">
@@ -127,46 +129,47 @@ export function AlgoExplainer() {
       </div>
 
       {method === 'ranking' ? (
-        <div className="md-algo__matrix" aria-label="两两对比矩阵">
-          <div
-            className="dg-matrix"
-            style={{
-              gridTemplateColumns: `minmax(72px, 1.3fr) repeat(${OPTIONS.length}, minmax(44px, 1fr))`
-            }}
-          >
-            <div className="dg-matrix__head">优于</div>
-            {OPTIONS.map((o) => (
-              <div className="dg-matrix__head" key={o.id}>
-                {o.label}
-              </div>
-            ))}
-            {OPTIONS.map((row, i) => (
-              <div key={row.id} className="contents">
-                <div
-                  className="dg-matrix__head"
-                  style={{ justifyContent: 'flex-start', color: 'var(--ink-2)' }}
-                >
-                  {row.label}
-                </div>
-                {OPTIONS.map((col, j) => {
-                  if (i === j) {
+        /* 横向滚动矩阵需键盘可达：容器本身只承担滚动焦点，不承担交互。 */
+        /* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */
+        <div className="md-algo__matrix" aria-label="两两对比矩阵" tabIndex={0}>
+          <table className="dg-matrix-table">
+            <caption className="sr-only">两两对比矩阵：单元格数字表示认为行选项优于列选项的人数</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="dg-matrix-table__corner">
+                  优于
+                </th>
+                {OPTIONS.map((o) => (
+                  <th scope="col" key={o.id}>
+                    {o.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {OPTIONS.map((row, i) => (
+                <tr key={row.id}>
+                  <th scope="row">{row.label}</th>
+                  {OPTIONS.map((col, j) => {
+                    if (i === j) {
+                      return (
+                        <td className="dg-matrix-table__self" key={col.id}>
+                          —
+                        </td>
+                      );
+                    }
+                    const a = calc.p[i][j];
+                    const b = calc.p[j][i];
                     return (
-                      <div className="dg-matrix__cell" data-self="true" key={col.id}>
-                        —
-                      </div>
+                      <td className="num" data-win={a > b ? 'true' : 'false'} key={col.id}>
+                        {a}
+                      </td>
                     );
-                  }
-                  const a = calc.p[i][j];
-                  const b = calc.p[j][i];
-                  return (
-                    <div className="dg-matrix__cell num" data-win={a > b ? 'true' : 'false'} key={col.id}>
-                      {a}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div className="md-algo__bars">

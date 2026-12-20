@@ -6,6 +6,13 @@ import { countdownText } from './format';
 import { errorText, isAbortError } from './api';
 import { toast } from './toast';
 
+/** 倒计时 tick 自增回绕上限，避免长运行场景下计数器持续增长 */
+const TICK_WRAP = 1_000_000;
+
+/**
+ * 异步数据加载：返回 data / error / loading 与 reload；
+ * enabled 为 false 时不发起请求；调用方主动取消（AbortError）不记入 error。
+ */
 export function useAsync<T>(fn: () => Promise<T>, deps: readonly unknown[] = [], { enabled = true } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -52,6 +59,10 @@ export function useAsync<T>(fn: () => Promise<T>, deps: readonly unknown[] = [],
   return { data, error, loading, reload, setData };
 }
 
+/**
+ * 截止时间倒计时：每秒刷新一次剩余文案；无截止时间或时间无法解析时返回 expired=false。
+ * expired 仅在存在明确截止时间且已过期（或时间无法解析）时为 true。
+ */
 export function useCountdown(target?: string | null) {
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -59,20 +70,21 @@ export function useCountdown(target?: string | null) {
     const end = new Date(target).getTime();
     // 已过期或不合法时间无需继续每秒触发重渲染
     if (Number.isNaN(end) || end <= Date.now()) return;
-    const timer = window.setInterval(() => setTick((n) => (n + 1) % 1_000_000), 1000);
+    const timer = window.setInterval(() => setTick((n) => (n + 1) % TICK_WRAP), 1000);
     return () => window.clearInterval(timer);
   }, [target]);
-  // 语义：仅在存在明确截止时间且已过期（或时间无法解析）时 expired=true；无截止时间（不限时）永远不算过期
   const text = countdownText(target);
   return { text, expired: Boolean(target) && text === null };
 }
 
+/** 设置文档标题；传入空值时不修改当前标题 */
 export function useDocTitle(title?: string) {
   useEffect(() => {
     if (title) document.title = `${title} · 定了 Dingle`;
   }, [title]);
 }
 
+/** 订阅 CSS 媒体查询结果，query 变化时重新匹配 */
 export function useMediaQuery(query: string) {
   const [match, setMatch] = useState(() =>
     typeof window === 'undefined' ? false : window.matchMedia(query).matches
@@ -86,6 +98,7 @@ export function useMediaQuery(query: string) {
   return match;
 }
 
+/** 点击元素外部时触发回调；返回绑定到目标元素的 ref */
 export function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
   const ref = useRef<T | null>(null);
   const handlerRef = useRef(onOutside);
@@ -152,6 +165,7 @@ export function useAction<Args extends unknown[], R>(
   return { run, pending };
 }
 
+/** 订阅浏览器在线状态变化 */
 export function useOnline() {
   const [online, setOnline] = useState(() => navigator.onLine);
   useEffect(() => {

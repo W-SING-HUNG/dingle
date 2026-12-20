@@ -37,7 +37,7 @@ const PLANS: Plan[] = [
     desc: '以 MIT 协议发布，功能完整、不限空间与决策数量，自行部署在自己的服务器上。',
     features: [
       '六种决策方法：单选、批准、排序、评分、预算、表决',
-      '四种公平分配：AA 分账、权重分摊、物品座位、房租分摊',
+      '四种公平分配：AA 分账、权重分摊、物品与座位、房租分摊',
       '约束排班与 .ics 日历导出',
       '决定卡 PNG、凭据 JSON 导出与结果复核',
       '数据洞察、空间与成员角色管理',
@@ -183,6 +183,8 @@ export default function Pricing() {
           方案与能力对比
         </h2>
         <div className="md-compare-wrap">
+          {/* 容器仅为窄屏横向滚动提供键盘可达焦点，本身不承担交互；表内元素才是交互控件。 */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div className="md-compare" role="group" aria-label="方案能力对比表（窄屏可横向滚动）" tabIndex={0}>
             <table>
               <thead>

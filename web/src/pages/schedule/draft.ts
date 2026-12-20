@@ -5,8 +5,10 @@
 import type { IconName } from '../../ui/Icon';
 import type { Avail, SchedDraft, SchedMember, SchedPayload, SchedRules, SchedSlot } from './types';
 
+/** 可用性状态在点击循环切换中的先后顺序。 */
 export const AVAIL_ORDER: Avail[] = ['ok', 'prefer', 'avoid', 'no'];
 
+/** 各可用性状态的展示文案与图标。 */
 export const AVAIL_META: Record<Avail, { label: string; icon: IconName }> = {
   ok: { label: '可', icon: 'check' },
   prefer: { label: '优先', icon: 'star' },
@@ -16,6 +18,10 @@ export const AVAIL_META: Record<Avail, { label: string; icon: IconName }> = {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/**
+ * 日期字符串（YYYY-MM-DD）换算为「月/日 周几」的展示标签。
+ * 空日期返回「未排期」；非法日期原样返回。
+ */
 export function slotLabel(date: string): string {
   if (!date) return '未排期';
   const d = new Date(`${date}T00:00:00`);
@@ -73,10 +79,15 @@ export function sampleDraft(): SchedDraft {
   };
 }
 
+/** 按 AVAIL_ORDER 循环取下一个可用性状态。 */
 export function nextAvail(cur: Avail): Avail {
   return AVAIL_ORDER[(AVAIL_ORDER.indexOf(cur) + 1) % AVAIL_ORDER.length];
 }
 
+/**
+ * 把草稿组装为求解 payload；slot.label 由日期派生，供结果与回显使用。
+ * @param d 编辑态草稿
+ */
 export function buildPayload(d: SchedDraft): SchedPayload {
   return {
     slots: d.slots.map((s) => ({
@@ -95,6 +106,10 @@ export function buildPayload(d: SchedDraft): SchedPayload {
   };
 }
 
+/**
+ * 已存排班 payload 回填草稿；缺字段回落为空结构与默认规则值。
+ * @param payload 服务端回读的 payload
+ */
 export function draftFromPayload(payload: SchedPayload): SchedDraft {
   const slots: SchedSlot[] = (payload.slots || []).map((s) => ({
     id: s.id,
@@ -108,7 +123,7 @@ export function draftFromPayload(payload: SchedPayload): SchedDraft {
     min: m.min ?? 0,
     max: m.max ?? 3
   }));
-  const availability = JSON.parse(JSON.stringify(payload.availability || {})) as SchedDraft['availability'];
+  const availability = structuredClone(payload.availability || {});
   const rules: SchedRules = {
     maxConsecutiveDays: payload.rules?.maxConsecutiveDays ?? 2,
     balanceTolerance: payload.rules?.balanceTolerance ?? 1

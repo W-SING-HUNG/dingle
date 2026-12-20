@@ -70,6 +70,86 @@ function authRoutes(ctx) {
 }
 
 const ctx = await discover();
+
+/**
+ * HTTP 层断言：robots.txt / sitemap.xml / 软 404 与 noindex / 健康检查字段 / 安全响应头。
+ * 与浏览器渲染冒烟分开统计，状态码与响应头不经过 JS 渲染。
+ */
+async function checkHttp() {
+  const out = [];
+  const requiredHeaders = [
+    'cross-origin-opener-policy',
+    'cross-origin-resource-policy',
+    'x-frame-options',
+    'x-content-type-options',
+    'referrer-policy',
+    'permissions-policy'
+  ];
+
+  let res = await fetch(`${base}/robots.txt`);
+  const robotsBody = await res.text();
+  out.push({
+    route: '/robots.txt',
+    auth: false,
+    ok:
+      res.status === 200 &&
+      /text\/plain/.test(res.headers.get('content-type') || '') &&
+      robotsBody.includes('Sitemap:'),
+    status: res.status,
+    contentType: res.headers.get('content-type')
+  });
+
+  res = await fetch(`${base}/sitemap.xml`);
+  const sitemapBody = await res.text();
+  out.push({
+    route: '/sitemap.xml',
+    auth: false,
+    ok:
+      res.status === 200 &&
+      /xml/.test(res.headers.get('content-type') || '') &&
+      sitemapBody.includes('<urlset'),
+    status: res.status,
+    contentType: res.headers.get('content-type')
+  });
+
+  res = await fetch(`${base}/__not_found__`);
+  out.push({
+    route: '/__not_found__',
+    auth: false,
+    ok: res.status === 404 && (res.headers.get('x-robots-tag') || '').includes('noindex'),
+    status: res.status,
+    robots: res.headers.get('x-robots-tag')
+  });
+
+  res = await fetch(`${base}/`);
+  out.push({ route: '/', auth: false, ok: res.status === 200, status: res.status });
+
+  res = await fetch(`${base}/api/health`);
+  const health = await res.json().catch(() => null);
+  out.push({
+    route: '/api/health',
+    auth: false,
+    ok:
+      res.status === 200 &&
+      health &&
+      typeof health.ok === 'boolean' &&
+      'version' in health &&
+      'uptime' in health &&
+      'db' in health,
+    status: res.status,
+    health
+  });
+
+  for (const path of ['/', '/api/health']) {
+    res = await fetch(`${base}${path}`);
+    const missing = requiredHeaders.filter((h) => !res.headers.get(h));
+    out.push({ route: `安全头 ${path}`, auth: false, ok: missing.length === 0, missing });
+  }
+
+  return out;
+}
+
+const httpResults = await checkHttp();
 const browser = await launchBrowser({ port: Number(process.env.QA_CDP_PORT || 9337) });
 const page = browser.page;
 page.baseUrl = base;
@@ -178,6 +258,8 @@ try {
   await browser.close();
 }
 
+results.push(...httpResults);
+
 const failed = results.filter((r) => !r.ok);
 const summary = {
   base,
@@ -187,7 +269,9 @@ const summary = {
   failed: failed.map((r) => ({
     route: r.route,
     width: r.width,
-    shot: r.shot.split('/').pop(),
+    shot: r.shot ? r.shot.split('/').pop() : undefined,
+    status: r.status,
+    missing: r.missing,
     overflow: r.overflow,
     overflowBy: r.overflowBy,
     textLength: r.textLength,
@@ -200,10 +284,12 @@ writeFileSync(out, JSON.stringify(summary, null, 2));
 console.log(`冒烟完成：${summary.passed}/${summary.total} 通过，报告 ${out}`);
 if (failed.length) {
   for (const f of failed) {
+    const errors = f.errors || [];
     console.log(
-      `  ✗ ${f.route} @${f.width}: overflow=${f.overflow} text=${f.textLength} errors=${f.errors.length}`
+      `  ✗ ${f.route}${f.width ? ` @${f.width}` : ''}: status=${f.status ?? '-'} overflow=${f.overflow ?? '-'} text=${f.textLength ?? '-'} errors=${errors.length}`
     );
-    f.errors.slice(0, 2).forEach((e) => console.log(`     ${String(e).slice(0, 240)}`));
+    if (f.missing?.length) console.log(`     缺失响应头: ${f.missing.join(', ')}`);
+    errors.slice(0, 2).forEach((e) => console.log(`     ${String(e).slice(0, 240)}`));
     if (f.overflowBy?.length) console.log(`     overflowBy: ${f.overflowBy.join(', ')}`);
   }
   process.exitCode = 1;

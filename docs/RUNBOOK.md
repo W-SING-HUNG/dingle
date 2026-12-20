@@ -29,13 +29,13 @@ docker compose exec dingle node -e "fetch('http://127.0.0.1:8787/api/health').th
 返回示例：
 
 ```json
-{ "ok": true, "version": "1.2.0", "uptime": 1234, "db": "ok" }
+{ "ok": true, "version": "1.3.0", "uptime": 1234, "db": "ok" }
 ```
 
 判读：
 
 - `ok: true` 且 `db: "ok"`：服务与数据库都正常。
-- `db: "error"`：数据库查询失败，看日志与数据目录权限。
+- `db: "error"`：数据库查询失败，健康检查返回 503 `{ ok: false, db: 'error', ... }`，看日志与数据目录权限。
 - 连不上 / 超时：进程没起、端口不对、或反代层故障（见第 7 节排查顺序）。
 
 Compose 已配 HEALTHCHECK（30s 间隔、5s 超时、启动宽限 10s、3 次重试）；
@@ -106,7 +106,7 @@ docker compose exec dingle ls -lh /app/data
 
 - **会话表膨胀**：后端在登录/注册时顺手清理过期会话（`server/auth.js` 的过期会话清理），一般不用人工干预；
   若长期不登录导致表很大，低峰期可在备份后清理 `expires_at` 过期的会话。
-- **审计事件表**：只增不删。需要合规留存就保留；磁盘紧张时按时间窗口归档旧事件（先备份）。
+- **审计事件表**：事件按 `DINGLE_EVENT_RETENTION_DAYS`（默认 180 天）保留，启动时与每日定时清理超出保留期的旧事件；磁盘紧张时仍可在备份后按时间窗口归档。
 - 任何库结构 / 数据操作前，先跑一次 `deploy/backup.sh` 并确认快照校验通过。
 
 ## 6. 平滑重启
@@ -137,7 +137,7 @@ docker compose exec dingle ls -lh /app/data
 
 | 症状                     | 先做什么                                                                                         |
 | ------------------------ | ------------------------------------------------------------------------------------------------ |
-| 健康检查挂、容器反复重启 | 看 `docker compose logs` 启动报错；核对 `DINGLE_DB` 路径、`/app/data` 写权限、Node 版本 >= 22.5  |
+| 健康检查挂、容器反复重启 | 看 `docker compose logs` 启动报错；核对 `DINGLE_DB` 路径、`/app/data` 写权限、Node 版本 >= 22.12 |
 | 磁盘满                   | 清旧备份（脚本自动滚动，也可人工删最旧快照）；轮转日志；按第 5 节处理库膨胀                      |
 | 登录不了 / 登录态留不住  | 核对 HTTPS 下 `DINGLE_COOKIE_SECURE=1`、HTTP 本机环境没误设；看日志有没有 Cookie/Origin 相关报错 |
 | 投票不实时刷新           | 反代缓冲是否关闭（`proxy_buffering off`）、读超时是否 3600s；后端日志看 SSE 订阅是否建立         |

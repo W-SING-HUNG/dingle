@@ -149,6 +149,10 @@
 }
 
 .md-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-block: 2px;
   font-size: var(--t-sm);
   font-weight: 650;
   color: var(--ink);
@@ -294,6 +298,8 @@
   margin-top: auto;
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
+  padding-block: 2px;
   gap: 6px;
   font-size: var(--t-sm);
   font-weight: 650;
@@ -571,6 +577,7 @@
 }
 
 .md-cta h2 {
+  color: var(--on-ink);
   font-size: var(--t-3xl);
   max-width: 18em;
 }

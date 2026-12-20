@@ -47,25 +47,21 @@ export function register(router) {
       count: r.c
     }));
 
-    // 按服务器本地日历日聚合：用户看到的“每天”应当是他所在时区的自然日
+    // 按 UTC 日历日聚合：存储时间戳为 UTC，JS 与 SQL 两侧统一按 UTC 日期分桶。
     const pad = (v) => String(v).padStart(2, '0');
-    const localDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const utcDay = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
     const series = [];
     for (let i = 13; i >= 0; i -= 1) {
       const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() - i);
-      series.push({ date: localDay(d), count: 0, ballots: 0 });
+      d.setUTCHours(0, 0, 0, 0);
+      d.setUTCDate(d.getUTCDate() - i);
+      series.push({ date: utcDay(d), count: 0, ballots: 0 });
     }
     const byDay = new Map(
-      all(
-        "SELECT substr(datetime(created_at, 'localtime'), 1, 10) AS d, COUNT(*) AS c FROM decisions GROUP BY d"
-      ).map((r) => [r.d, r.c])
+      all('SELECT date(created_at) AS d, COUNT(*) AS c FROM decisions GROUP BY d').map((r) => [r.d, r.c])
     );
     const ballotsByDay = new Map(
-      all(
-        "SELECT substr(datetime(created_at, 'localtime'), 1, 10) AS d, COUNT(*) AS c FROM ballots GROUP BY d"
-      ).map((r) => [r.d, r.c])
+      all('SELECT date(created_at) AS d, COUNT(*) AS c FROM ballots GROUP BY d').map((r) => [r.d, r.c])
     );
     for (const point of series) {
       point.count = byDay.get(point.date) || 0;
@@ -91,7 +87,7 @@ export function register(router) {
     ctx.json(200, { items: templatesDto() });
   });
 
-  /** 落地页用的公开样例（已结束、允许链接访问、只给结果摘要） */
+  /** 落地页公开样例：已结束、允许链接访问，仅返回结果摘要。 */
   router.get('/api/insights/showcase', (ctx) => {
     const rows = all(
       `SELECT d.* FROM decisions d
@@ -101,9 +97,20 @@ export function register(router) {
             ELSE 'link' END = 'link'
         ORDER BY d.closed_at DESC LIMIT 6`
     );
+    const ids = rows.map((r) => r.id);
+    const votedByDecision = new Map();
+    if (ids.length) {
+      const ph = ids.map(() => '?').join(',');
+      for (const r of all(
+        `SELECT decision_id, COUNT(*) AS c FROM ballots WHERE decision_id IN (${ph}) GROUP BY decision_id`,
+        ...ids
+      )) {
+        votedByDecision.set(r.decision_id, r.c);
+      }
+    }
     const items = rows.map((row) => {
       const result = safeJsonParse(row.result_json, null);
-      const voted = get('SELECT COUNT(*) AS c FROM ballots WHERE decision_id = ?', row.id).c;
+      const voted = votedByDecision.get(row.id) || 0;
       return {
         id: row.id,
         title: row.title,

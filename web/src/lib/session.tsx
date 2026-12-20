@@ -22,11 +22,14 @@ type SessionValue = {
   refresh: () => Promise<void>;
   setUser: (u: User | null) => void;
   logout: () => Promise<void>;
-  requireLogin: (next?: string) => boolean;
 };
 
 const SessionContext = createContext<SessionValue | null>(null);
 
+/**
+ * 会话上下文提供方：挂载时拉取 /api/auth/me，向子树提供 user / guest / loading / refresh / setUser / logout。
+ * @param {{ children: React.ReactNode }} props 子节点
+ */
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [guest, setGuest] = useState<Guest | null>(null);
@@ -65,26 +68,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       /* 忽略：本地状态仍需清空 */
     }
     setUser(null);
+    setGuest(null);
   }, []);
 
-  const requireLogin = useCallback(
-    (next?: string) => {
-      if (user) return true;
-      const target = next || window.location.pathname + window.location.search;
-      window.location.href = `/login?next=${encodeURIComponent(target)}`;
-      return false;
-    },
-    [user]
-  );
-
   const value = useMemo(
-    () => ({ user, guest, loading, refresh, setUser, logout, requireLogin }),
-    [user, guest, loading, refresh, logout, requireLogin]
+    () => ({ user, guest, loading, refresh, setUser, logout }),
+    [user, guest, loading, refresh, logout]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
+/**
+ * 读取会话上下文；必须在 SessionProvider 内调用。
+ * @returns {SessionValue} 当前用户、游客身份与刷新 / 登出方法
+ */
 export function useSession() {
   const ctx = useContext(SessionContext);
   if (!ctx) throw new Error('useSession 必须在 SessionProvider 内使用');

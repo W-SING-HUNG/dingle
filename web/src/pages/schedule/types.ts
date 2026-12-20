@@ -16,6 +16,8 @@ export interface SchedSlot {
   date: string;
   need: number;
   skills: string[];
+  /** payload 中由日期派生的展示标签；草稿行不携带，由 buildPayload 写入 */
+  label?: string;
 }
 
 export interface SchedRules {

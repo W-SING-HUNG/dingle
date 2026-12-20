@@ -2,16 +2,13 @@
 #
 # 定了 Dingle —— SQLite 一致快照备份。
 #
-# 为什么不用 sqlite3 CLI：运行镜像（node:22-slim）里没有 sqlite3 命令行工具。
-# 这里用 Node 内置 node:sqlite 在进程内打开主库，执行 VACUUM INTO 生成快照。
-# VACUUM INTO 会把 WAL 里未落盘的事务一并折进快照文件，
-# 产物是单个自包含 .db，不需要连带拷贝 -wal / -shm 兄弟文件。
+# 运行镜像（node:22-slim）不含 sqlite3 CLI；使用 Node 内置 node:sqlite 在进程内
+# 打开主库，执行 VACUUM INTO 生成快照。VACUUM INTO 把 WAL 未落盘事务一并折进快照，
+# 产物是单个自包含 .db，无需连带拷贝 -wal / -shm 兄弟文件。
 #
 # 备份后立刻对快照跑 PRAGMA integrity_check，校验不通过则非零退出。
 #
-# 快照与校验逻辑放在 deploy/sqlite-tools.mjs，不内嵌进 shell 引号：
-# 内嵌写法在 bash 下会被单引号截断（SQL 里的 '...' 会提前闭合 shell 字符串），
-# Node 收到残缺代码后报 ERR_SQLITE_ERROR，备份直接失败。
+# 快照与校验逻辑置于 deploy/sqlite-tools.mjs，SQL 字符串不经过 shell 引号解析，避免单引号截断。
 #
 # 可配置环境变量（均有默认值）：
 #   DINGLE_DB    主库路径，默认 /app/data/dingle.db
@@ -51,7 +48,7 @@ fi
 
 echo "[backup] 备份完成：$BACKUP_FILE"
 
-# 保留最近 KEEP 份，多余的最旧备份删除
+# 保留最近 KEEP 份，超出份数的最旧备份删除
 shopt -s nullglob
 mapfile -t old_backups < <(
   ls -1 "${BACKUP_DIR}"/dingle-*.db 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))"
@@ -59,5 +56,5 @@ mapfile -t old_backups < <(
 for f in "${old_backups[@]:-}"; do
   [ -n "$f" ] || continue
   rm -f "$f" "$f-wal" "$f-shm"
-  echo "[backup] 清理旧备份：$f"
+  echo "[backup] 清理超份数备份：$f"
 done

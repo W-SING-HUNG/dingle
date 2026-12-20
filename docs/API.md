@@ -5,7 +5,8 @@
 
 ## 0. 通用约定
 
-- 请求体为 JSON 对象，`Content-Type: application/json`；响应体直接是业务对象，无 `data` 包裹。
+- 请求体为 JSON 对象，`Content-Type: application/json`；非空请求体类型不符返回 415，非法 JSON 返回 400；响应体直接是业务对象，无 `data` 包裹。
+- 响应 JSON 超过 1024B 且客户端接受 gzip 时，返回 `Content-Encoding: gzip` 与 `Vary: Accept-Encoding`。
 - 会话通过 Cookie `dg_sid` 维持；示例用 `cookies.txt` 保存会话。
 - 时间为 ISO-8601 UTC 字符串；金额单位为整数分。
 - 失败响应统一为 `{ "error": { "code", "message", "details?" } }`。
@@ -36,7 +37,7 @@ curl -c cookies.txt -X POST http://127.0.0.1:8787/api/auth/login \
 }
 ```
 
-失败 401：`{ "error": { "code": "UNAUTHORIZED", "message": "邮箱或密码不对" } }`。
+失败 401：`{ "error": { "code": "UNAUTHORIZED", "message": "邮箱或密码不正确" } }`。
 
 ### 1.2 注册
 
@@ -108,7 +109,7 @@ curl -b cookies.txt -X POST http://127.0.0.1:8787/api/decisions \
 ```bash
 curl -b cookies.txt -X POST http://127.0.0.1:8787/api/decisions/<id>/join \
   -H 'Content-Type: application/json' \
-  -d '{"name":"阿航"}'
+  -d '{"name":"小林"}'
 ```
 
 成功 200 `{ "participant": { "id", "name", "weight", "hasVoted" }, "decision": {...} }`。已加入为幂等操作；决策已结束（closed）或已取消（canceled）返回 422。
@@ -294,8 +295,9 @@ curl -X POST http://127.0.0.1:8787/api/splits/preview \
 # 列表 / 详情 / 修改 / 删除
 curl -b cookies.txt http://127.0.0.1:8787/api/splits
 curl -b cookies.txt http://127.0.0.1:8787/api/splits/<id>
+# 修改（标题 ≤60 字，超限 400；空标题保留原值；payload 缺省沿用旧值重算）
 curl -b cookies.txt -X PATCH http://127.0.0.1:8787/api/splits/<id> \
-  -H 'Content-Type: application/json' -d '{"payload":{...}}'
+  -H 'Content-Type: application/json' -d '{"title":"新标题","payload":{...}}'
 curl -b cookies.txt -X DELETE http://127.0.0.1:8787/api/splits/<id>
 ```
 
@@ -324,18 +326,18 @@ curl -b cookies.txt -X POST http://127.0.0.1:8787/api/schedules \
   }'
 ```
 
-### 4.2 预览 / 重算 / 查询 / 删除 / 导出 ICS
+### 4.2 预览 / 修改 / 查询 / 删除 / 导出 ICS
 
 ```bash
 # 只算不存
 curl -X POST http://127.0.0.1:8787/api/schedules/preview \
   -H 'Content-Type: application/json' -d '{"payload":{...}}'
 
-# 列表 / 详情 / 重算 / 删除
+# 列表 / 详情 / 修改（标题 ≤60 字，超限 400，空标题保留原值；payload 缺省沿用库内原值重算）/ 删除
 curl -b cookies.txt http://127.0.0.1:8787/api/schedules
 curl -b cookies.txt http://127.0.0.1:8787/api/schedules/<id>
-curl -b cookies.txt -X POST http://127.0.0.1:8787/api/schedules/<id>/solve \
-  -H 'Content-Type: application/json' -d '{"payload":{...}}'
+curl -b cookies.txt -X PATCH http://127.0.0.1:8787/api/schedules/<id> \
+  -H 'Content-Type: application/json' -d '{"title":"新标题","payload":{...}}'
 curl -b cookies.txt -X DELETE http://127.0.0.1:8787/api/schedules/<id>
 
 # 导出 .ics 日历附件
@@ -356,15 +358,20 @@ curl -b cookies.txt -X POST http://127.0.0.1:8787/api/spaces \
 # 空间详情（含成员、统计、决策列表）
 curl -b cookies.txt http://127.0.0.1:8787/api/spaces/<spaceId>
 
+# 修改空间名称与用途（owner / admin；name 2–30 字，purpose: dorm/family/club/team/class/other）
+curl -b cookies.txt -X PATCH http://127.0.0.1:8787/api/spaces/<spaceId> \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"6-302 宿舍","purpose":"dorm"}'
+
 # 生成邀请码：maxUses 0 为不限（0–1000 整数），ttlHours 1–720 整数
 curl -b cookies.txt -X POST http://127.0.0.1:8787/api/spaces/<spaceId>/invites \
   -H 'Content-Type: application/json' \
   -d '{"maxUses":5,"ttlHours":24}'
 
-# 凭码加入
+# 凭码加入（邀请码：前缀 J + 12 位大写十六进制，总长 13 位）
 curl -b cookies.txt -X POST http://127.0.0.1:8787/api/spaces/join \
   -H 'Content-Type: application/json' \
-  -d '{"code":"JXXXXXXXX"}'
+  -d '{"code":"JXXXXXXXXXXXX"}'
 
 # 调整成员角色（仅 owner；role: admin|member）
 curl -b cookies.txt -X PATCH http://127.0.0.1:8787/api/spaces/<spaceId>/members/<userId> \
@@ -390,9 +397,13 @@ curl http://127.0.0.1:8787/api/insights/showcase
 # 场景模板
 curl http://127.0.0.1:8787/api/templates
 
-# 健康检查 / 服务元信息
+# 健康检查 / 服务元信息（数据库探针失败返回 503）
 curl http://127.0.0.1:8787/api/health
 curl http://127.0.0.1:8787/api/meta
+
+# 站点规则与站点地图（公开只读）
+curl http://127.0.0.1:8787/robots.txt
+curl http://127.0.0.1:8787/sitemap.xml
 ```
 
 ## 7. 结果复核
@@ -445,21 +456,22 @@ curl -b cookies.txt -X DELETE http://127.0.0.1:8787/api/me
 
 ## 9. 状态码与错误码表
 
-| HTTP | code                 | 触发场景                                                                    |
-| ---- | -------------------- | --------------------------------------------------------------------------- |
-| 200  | —                    | 请求成功                                                                    |
-| 201  | —                    | 创建成功（注册、创建空间 / 决策 / 分账 / 排班 / 邀请码）                    |
-| 400  | `BAD_REQUEST`        | 参数缺失或非法、JSON 不合法、选票不合法、枚举值越界、请求体结构非对象       |
-| 401  | `UNAUTHORIZED`       | 需要登录但未登录                                                            |
-| 403  | `FORBIDDEN`          | 已登录但无权限；跨站写请求；邀请码过期或用尽                                |
-| 404  | `NOT_FOUND`          | 资源不存在；非管理者访问他人资源                                            |
-| 405  | `METHOD_NOT_ALLOWED` | 路径存在但方法不支持                                                        |
-| 409  | `CONFLICT`           | 邮箱已注册；已有选票后改计票规则 / 选项；修改空间创建者角色；移除空间创建者 |
-| 410  | `GONE`               | 决策已过截止时间，不可再投票                                                |
-| 413  | `PAYLOAD_TOO_LARGE`  | 请求体超过 512 KB                                                           |
-| 422  | `INVALID_STATE`      | 决策已结束或已取消，当前操作不被允许                                        |
-| 429  | `RATE_LIMITED`       | 触发限流或 SSE 订阅达上限                                                   |
-| 500  | `INTERNAL`           | 服务端未处理异常                                                            |
+| HTTP | code                     | 触发场景                                                                    |
+| ---- | ------------------------ | --------------------------------------------------------------------------- |
+| 200  | —                        | 请求成功                                                                    |
+| 201  | —                        | 创建成功（注册、创建空间 / 决策 / 分账 / 排班 / 邀请码）                    |
+| 400  | `BAD_REQUEST`            | 参数缺失或非法、JSON 不合法、选票不合法、枚举值越界、请求体结构非对象       |
+| 401  | `UNAUTHORIZED`           | 需要登录但未登录                                                            |
+| 403  | `FORBIDDEN`              | 已登录但无权限；跨站写请求；邀请码过期或用尽                                |
+| 404  | `NOT_FOUND`              | 资源不存在；非管理者访问他人资源                                            |
+| 405  | `METHOD_NOT_ALLOWED`     | 路径存在但方法不支持                                                        |
+| 409  | `CONFLICT`               | 邮箱已注册；已有选票后改计票规则 / 选项；修改空间创建者角色；移除空间创建者 |
+| 410  | `GONE`                   | 决策已过截止时间，不可再投票                                                |
+| 413  | `PAYLOAD_TOO_LARGE`      | 请求体超过 512 KB                                                           |
+| 415  | `UNSUPPORTED_MEDIA_TYPE` | 非空请求体的 `Content-Type` 不是 `application/json`                         |
+| 422  | `INVALID_STATE`          | 决策已结束或已取消，当前操作不被允许                                        |
+| 429  | `RATE_LIMITED`           | 触发限流或 SSE 订阅达上限                                                   |
+| 500  | `INTERNAL`               | 服务端未处理异常                                                            |
 
 ### 常见 400 校验口径
 

@@ -1,7 +1,7 @@
 {
   "name": "dingle",
   "productName": "定了 Dingle",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": false,
   "type": "module",
   "description": "定了 Dingle — 群体决策与公平分配引擎：六种投票方法、公平分配与约束排班，结果可独立复核",
@@ -14,7 +14,7 @@
     "url": "https://github.com/W-SING-HUNG/dingle.git"
   },
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "vite",
@@ -24,12 +24,14 @@
     "test": "node --test \"server/engine/__tests__/*.test.js\" \"tests/*.test.js\"",
     "test:api": "node --test \"tests/*.test.js\"",
     "test:engine": "node --test \"server/engine/__tests__/*.test.js\"",
+    "test:web": "vitest run",
+    "test:web:watch": "vitest",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit -p .",
-    "verify": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build",
+    "verify": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:web && npm run build",
     "loadtest": "node scripts/loadtest.mjs",
     "test:coverage": "node --test --experimental-test-coverage \"server/engine/__tests__/*.test.js\" \"tests/*.test.js\"",
     "qa:web": "node scripts/qa/run.mjs --only=smoke,a11y,e2e",
@@ -43,18 +45,25 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^6.10.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "axe-core": "^4.10.2",
     "eslint": "^9.39.4",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "jsdom": "^26.1.0",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0",
-    "vite": "^7.3.8"
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2"
   },
   "license": "MIT",
   "keywords": [

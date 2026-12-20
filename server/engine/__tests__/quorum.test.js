@@ -1,8 +1,6 @@
 /**
  * 法定人数口径回归测试。
- * 背景（真实 bug）：服务层把"受邀人数"放在 settings.invited 里，引擎只读 input.invited，
- * 于是 invited 回落到"已投票数"，参与率恒为 100%，法定人数永远达标——门槛形同虚设，
- * 结果页还会出现"未通过"与"法定人数达标"自相矛盾。
+ * 受邀人数取自 settings.invited；参与率 = 加权已投票 / 受邀人数，不得回落到已投票数。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

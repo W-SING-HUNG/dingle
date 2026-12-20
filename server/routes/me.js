@@ -2,23 +2,23 @@
  * 个人工作台聚合数据 + 本人数据导出 / 账号注销。
  */
 import { all, get, run, tx } from '../db.js';
-import { unauthorized, safeJsonParse } from '../http.js';
+import { HttpError, rateLimit, unauthorized, safeJsonParse } from '../http.js';
 import { publicUser } from '../auth.js';
 import { decisionDto, listDecisions } from '../service/decision.js';
 import { spaceDto } from '../service/space.js';
 
 const ACTION_LABEL = {
-  'decision.create': '创建了决策',
-  'decision.close': '结束了决策',
+  'decision.create': '创建决策',
+  'decision.close': '结束决策',
   'decision.autoclose': '决策到点自动结束',
-  'ballot.cast': '提交了一票',
-  'participant.join': '加入了决策',
-  'space.create': '创建了空间',
-  'space.join': '加入了空间',
-  'space.invite': '生成了邀请码',
-  'split.create': '创建了分配方案',
-  'schedule.create': '创建了排班表',
-  'user.register': '注册了账号'
+  'ballot.cast': '提交一票',
+  'participant.join': '加入决策',
+  'space.create': '创建空间',
+  'space.join': '加入空间',
+  'space.invite': '生成邀请码',
+  'split.create': '创建分配方案',
+  'schedule.create': '创建排班表',
+  'user.register': '注册账号'
 };
 
 export function register(router) {
@@ -101,10 +101,13 @@ export function register(router) {
     ctx.json(200, { items, nextCursor: null });
   });
 
-  /** 导出本人全部数据（PIPL 可携带权）：不含口令散列与他人选票明细 */
+  /** 导出本人全部数据（PIPL 可携带权）：不含口令散列与他人选票明细。 */
   router.post('/api/me/export', (ctx) => {
     if (!ctx.user) throw unauthorized('请先登录');
     const uid = ctx.user.id;
+    if (!rateLimit(`me-export:${uid}`, 10, 60_000)) {
+      throw new HttpError(429, 'RATE_LIMITED', '导出过于频繁，请稍后再试');
+    }
 
     const spaces = all(
       `SELECT s.* FROM spaces s JOIN space_members m ON m.space_id = s.id
@@ -174,13 +177,16 @@ export function register(router) {
     });
   });
 
-  /** 注销账号：彻底删除本人数据（PIPL 删除权）。多步删除全包在事务里，中途失败不留半删状态。 */
+  /** 注销账号：彻底删除本人数据（PIPL 删除权）。多步删除包在事务内，中途失败不留半删状态。 */
   router.del('/api/me', (ctx) => {
     if (!ctx.user) throw unauthorized('请先登录');
     const uid = ctx.user.id;
+    if (!rateLimit(`me-delete:${uid}`, 3, 60_000)) {
+      throw new HttpError(429, 'RATE_LIMITED', '操作过于频繁，请稍后再试');
+    }
 
     tx(() => {
-      // 1. 本人在他人创建决策中的参与记录与本人选票
+      // 1. 本人在他人创建决策中的参与记录与本人选票。
       const myPartIds = all('SELECT id FROM participants WHERE user_id = ?', uid).map((p) => p.id);
       if (myPartIds.length) {
         run(
@@ -190,7 +196,7 @@ export function register(router) {
       }
       run('DELETE FROM participants WHERE user_id = ?', uid);
 
-      // 2. 收集本人创建的业务记录，先清引用它们的审计事件
+      // 2. 收集本人创建的业务记录，先清理引用它们的审计事件。
       const ownedDecisionIds = all('SELECT id FROM decisions WHERE owner_id = ?', uid).map((d) => d.id);
       const ownedSplitIds = all('SELECT id FROM splits WHERE owner_id = ?', uid).map((s) => s.id);
       const ownedScheduleIds = all('SELECT id FROM schedules WHERE owner_id = ?', uid).map((s) => s.id);
@@ -223,7 +229,7 @@ export function register(router) {
         );
       }
 
-      // 3. 解除空间成员关系，删除本人创建的业务数据（决策表级联清理其参与者/选票）
+      // 3. 解除空间成员关系，删除本人创建的业务数据（决策记录级联清理其参与者 / 选票）。
       run('DELETE FROM space_members WHERE user_id = ?', uid);
       run('DELETE FROM decisions WHERE owner_id = ?', uid);
       run('DELETE FROM splits WHERE owner_id = ?', uid);

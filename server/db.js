@@ -17,6 +17,7 @@ export const db = new DatabaseSync(DB_PATH);
 
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
+// SQLite 写锁等待上限 4000ms，并发写冲突时在该窗口内重试。
 db.exec('PRAGMA busy_timeout = 4000;');
 
 db.exec(`
@@ -162,17 +163,15 @@ CREATE INDEX IF NOT EXISTS idx_events_actor ON events(actor, id DESC);
 CREATE INDEX IF NOT EXISTS idx_members_user ON space_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_splits_owner ON splits(owner_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_schedules_owner ON schedules(owner_id, created_at DESC);
+-- 同一决策下同一登录身份或同一游客身份仅一条参与者记录，并发加入由唯一索引兜底。
+CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_identity
+  ON participants(decision_id, COALESCE(user_id, guest_key));
+CREATE INDEX IF NOT EXISTS idx_events_at ON events(at);
 `);
 
 /**
- * 预编译语句缓存。
- *
- * node:sqlite 的 prepare 每次都会重新编译 SQL，单条开销在 0.1–1ms 量级。
- * 业务侧一个列表请求要跑几十条查询，若每次 prepare，CPU 全耗在编译上：
- * 实测 /api/decisions 单请求 35ms，其中 99% 在 prepare。
- * 这里按 SQL 文本缓存语句对象，命中后只剩执行开销。
- *
- * 上限 256 条，按插入顺序淘汰最旧的（SQL 是有限集合，实际远达不到上限）。
+ * 预编译语句按 SQL 文本缓存。node:sqlite 每次 prepare 都会重新编译 SQL，
+ * 缓存命中后省去重复编译开销。上限 256 条，按插入顺序淘汰最旧条目。
  */
 const STATEMENT_CACHE_MAX = 256;
 const statementCache = new Map();
@@ -189,15 +188,29 @@ function prepare(sql) {
   return statement;
 }
 
-/** 查询多行 */
+/**
+ * 数据库连通性探针：执行一条只读语句，返回 'ok' 或 'error'。
+ * @param {DatabaseSync} [instance] 待探测的连接，默认全局库连接
+ * @returns {'ok' | 'error'}
+ */
+export function probeDatabase(instance = db) {
+  try {
+    instance.prepare('SELECT 1 AS x').get();
+    return 'ok';
+  } catch {
+    return 'error';
+  }
+}
+
+/** 查询多行并返回全部行；参数以预编译语句绑定。 */
 export function all(sql, ...params) {
   return prepare(sql).all(...params);
 }
-/** 查询单行 */
+/** 查询单行；无结果返回 null。 */
 export function get(sql, ...params) {
   return prepare(sql).get(...params) ?? null;
 }
-/** 执行写操作 */
+/** 执行写语句并返回 { changes, lastInsertRowid } 结果。 */
 export function run(sql, ...params) {
   return prepare(sql).run(...params);
 }
@@ -205,7 +218,7 @@ export function run(sql, ...params) {
  * 事务。
  *
  * 嵌套保护：外层事务进行中再次进入 tx() 时复用外层事务，直接回调 fn()，
- * 不再 BEGIN/COMMIT/ROLLBACK，避免 SAVEPOINT 误用或内层把外层事务提前提交。
+ * 跳过 BEGIN/COMMIT/ROLLBACK，避免 SAVEPOINT 误用或内层把外层事务提前提交。
  */
 let inTransaction = false;
 
@@ -244,6 +257,18 @@ export function logEvent({ kind, actor = null, refType = null, refId = null, dat
   } catch {
     /* 审计日志不得影响主流程 */
   }
+}
+
+/**
+ * 删除超过保留期的审计事件。
+ * @param {number} retentionDays 保留天数；非整数或 <=0 时回退默认 180 天。
+ * @param {DatabaseSync} [instance] 待清理的连接，默认全局库连接
+ * @returns {number} 实际删除的行数
+ */
+export function pruneExpiredEvents(retentionDays = 180, instance = db) {
+  const days = Number.isInteger(retentionDays) && retentionDays > 0 ? retentionDays : 180;
+  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
+  return instance.prepare('DELETE FROM events WHERE at < ?').run(cutoff).changes;
 }
 
 export const paths = { ROOT, DB_PATH };

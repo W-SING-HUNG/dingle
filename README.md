@@ -6,7 +6,7 @@
 
 群体决策与公平分配引擎：把吃什么、去哪玩、房租怎么分、值班怎么排，收敛成可复核的决策结论、分摊方案与排班表。
 
-![Node](https://img.shields.io/badge/node-%E2%89%A522.5-3c873a)
+![Node](https://img.shields.io/badge/node-%E2%89%A522.12-3c873a)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![TypeScript](https://img.shields.io/badge/typescript-strict-3178c6)
 ![Backend](https://img.shields.io/badge/backend-zero--dependency-8957ff)
@@ -61,8 +61,8 @@ Dingle 把群体事项拆成三类可求解的问题：**决策表决**（谁赢
 
 公开聚合洞察汇总各空间的决策与分配趋势；工作台集中管理参与的空间、决策与方案。
 
-<img src="docs/assets/insights.png" alt="公开聚合洞察" width="48%" />
-<img src="docs/assets/workspace.png" alt="工作台" width="48%" />
+<img src="docs/assets/insights.png" alt="公开聚合洞察：聚合数字卡、选票趋势与方法分布" width="48%" />
+<img src="docs/assets/workspace.png" alt="工作台：进行中决策、我的空间与最近动态" width="48%" />
 
 ---
 
@@ -101,7 +101,7 @@ flowchart LR
 
 ### 环境要求
 
-- Node.js **≥ 22.5**（后端运行期依赖 `node:sqlite`，低版本无法启动）
+- Node.js **≥ 22.12**（后端运行期依赖 `node:sqlite`，Vite 7 / Vitest 5 工具链需 22.12+）
 - npm ≥ 10
 
 ### 安装与运行
@@ -126,7 +126,7 @@ npm start
 docker compose up -d --build
 ```
 
-镜像为多阶段构建：前端在构建阶段编译，运行时只携带 `dist/`、`server/`、`scripts/`、`deploy/` 与 `package.json`，不拷贝 `node_modules`；以非 root 用户运行，内置 `/api/health` 健康检查。
+镜像为多阶段构建：前端在构建阶段编译，运行时只携带 `dist/`、`server/`、`scripts/` 下的运行期脚本（`start.js`、`seed.js`）、`deploy/` 与 `package.json`，不拷贝 `node_modules`；以非 root 用户运行，内置 `/api/health` 健康检查。
 
 ### 示例数据
 
@@ -146,30 +146,33 @@ node scripts/seed.js
 
 ## 质量基线
 
-| 分组       | 命令                  | 例数 | 覆盖范围                                                          |
-| ---------- | --------------------- | ---- | ----------------------------------------------------------------- |
-| 算法引擎   | `npm run test:engine` | 84   | 六种投票方法、公平分配、排班约束、哈希与法定人数口径              |
-| API / 集成 | `npm run test:api`    | 81   | 真实 HTTP 流程、鉴权与会话、可见性、输入上限、索引、SSE、可观测性 |
+当前版本 1.3.0（2026-12-20）。
 
-全量自动化测试共 **165 例**；Node 内置 V8 覆盖率口径（`npm run test:coverage`）：
+| 分组         | 命令                  | 例数 | 覆盖范围                                                          |
+| ------------ | --------------------- | ---- | ----------------------------------------------------------------- |
+| 算法引擎     | `npm run test:engine` | 90   | 六种投票方法、公平分配、排班约束、哈希与法定人数口径              |
+| API / 集成   | `npm run test:api`    | 102  | 真实 HTTP 流程、鉴权与会话、可见性、输入上限、索引、SSE、可观测性 |
+| 前端单元测试 | `npm run test:web`    | 160  | Vitest + Testing Library（jsdom），页面逻辑、草稿与工具库         |
+
+全量自动化测试共 **352 例**；Node 内置 V8 覆盖率口径（`npm run test:coverage`，覆盖后端与引擎范围）：
 
 | 维度     | 覆盖率 |
 | -------- | ------ |
-| 行覆盖   | 93.18% |
-| 分支覆盖 | 80.62% |
-| 函数覆盖 | 92.01% |
+| 行覆盖   | 94.66% |
+| 分支覆盖 | 82.91% |
+| 函数覆盖 | 93.77% |
 
-Web QA 自动化（`npm run qa:web`）：smoke 冒烟 52 项、axe-core 可访问性扫描 34 个路由 0 违例、e2e 端到端 14 项。
+Web QA 自动化（`npm run qa:web`）：smoke 冒烟 59 项、axe-core 可访问性扫描 34 个页面状态 0 违例（规则标签含 `wcag22a` / `wcag22aa`）、e2e 端到端 15 项。
 
 本地门禁：
 
-| 命令                    | 作用                                        |
-| ----------------------- | ------------------------------------------- |
-| `npm run verify`        | 依次跑 lint、格式校验、类型检查、测试、构建 |
-| `npm run test:coverage` | 测试 + 覆盖率统计                           |
-| `npm run qa:web`        | Web QA 自动化（smoke · a11y · e2e）         |
+| 命令                    | 作用                                                      |
+| ----------------------- | --------------------------------------------------------- |
+| `npm run verify`        | 依次跑 lint、格式校验、类型检查、后端测试、前端单测、构建 |
+| `npm run test:coverage` | 测试 + 覆盖率统计                                         |
+| `npm run qa:web`        | Web QA 自动化（smoke · a11y · e2e）                       |
 
-CI（`.github/workflows/ci.yml`）在 Node 22.x 上执行安装、依赖审计（仅报告）、lint、格式、类型、分组测试、构建与启动自检，并上传 `dist` 构建产物。
+CI（`.github/workflows/ci.yml`）在 Node 22.x 上执行安装、`npm audit --audit-level=high` 依赖审计（失败即阻断）、lint、格式、类型、后端测试、前端单测、构建与启动自检，并上传 `dist` 构建产物；另有独立 Docker 构建任务（镜像标签 `dingle:ci`）在 CI 环境完成镜像构建校验。依赖更新由 Dependabot 覆盖 npm、github-actions 与 docker 三类生态。
 
 ---
 

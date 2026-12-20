@@ -291,7 +291,7 @@ test('预算：超限票在计票层被剔除且不计入完整性哈希', () =>
   assert.equal(r.integrity.ballotCount, 2);
 });
 
-test('排序：允许部分排名（拖拽子集），未排名选项在成对对比中平手垫底', () => {
+test('排序：允许只排部分选项，未排名选项在成对对比中平手垫底', () => {
   const opts = [
     { id: 'a', label: 'A' },
     { id: 'b', label: 'B' },

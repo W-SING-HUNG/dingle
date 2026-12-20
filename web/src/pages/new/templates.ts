@@ -17,6 +17,10 @@ export interface TemplateItem {
   settingsHint?: { anonymity?: Anonymity; deadlineHours?: number };
 }
 
+/**
+ * 拉取决策模板列表，仅保留 kind === 'decision' 的条目。
+ * @returns {Promise<TemplateItem[]>} 决策模板列表
+ */
 export async function fetchTemplates(): Promise<TemplateItem[]> {
   const res = await api.get<{ items: TemplateItem[] }>('/api/templates');
   return (res.items || []).filter((t) => t.kind === 'decision');

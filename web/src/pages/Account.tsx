@@ -1,7 +1,7 @@
 /**
- * /me 我的：资料、我的决策 / 分账 / 排班、设置。
+ * /me 我的：资料、我的决策 / 分配 / 排班、设置。
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAction, useAsync, useDocTitle } from '../lib/hooks';
 import { api, errorText } from '../lib/api';
 import { downloadJson } from '../lib/download';
@@ -27,16 +27,9 @@ import {
   Tabs
 } from '../ui';
 import type { ReactNode } from 'react';
+import { METHOD_META } from './decision/meta';
+import type { Method } from './decision/types';
 import './workspace.css';
-
-const METHOD_LABEL: Record<string, string> = {
-  single_choice: '单选',
-  approval: '批准投票',
-  ranking: '排序投票',
-  score: '评分',
-  budget: '预算投票',
-  yes_no: '表决投票'
-};
 
 const AVATAR_IDS = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8'];
 
@@ -66,10 +59,11 @@ type ScheduleItem = {
 
 type TabKey = 'decisions' | 'splits' | 'schedules';
 
+/** 决策状态徽章：进行中 / 已取消 / 已结束 */
 function statusBadge(status: DecisionItem['status']) {
   if (status === 'open') return <Badge tone="brand">进行中</Badge>;
   if (status === 'canceled') return <Badge>已取消</Badge>;
-  return <Badge tone="jade">已定下来</Badge>;
+  return <Badge tone="jade">已结束</Badge>;
 }
 
 export default function Account() {
@@ -120,6 +114,22 @@ export default function Account() {
     void avatarAction.run(avatar);
   }
 
+  const swatchRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  /** 配色单选组键盘导航：方向键循环切换并移动焦点，Home / End 跳转首尾 */
+  function onSwatchKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = AVATAR_IDS.length - 1;
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = index === last ? 0 : index + 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = index === 0 ? last : index - 1;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = last;
+    if (next < 0) return;
+    e.preventDefault();
+    swatchRefs.current[next]?.focus();
+    pickAvatar(AVATAR_IDS[next]);
+  }
+
   function startEditName() {
     setDraftName(user?.name || '');
     setEditingName(true);
@@ -164,7 +174,7 @@ export default function Account() {
         <Panel>
           <EmptyState
             icon="user"
-            title="登录后查看决策、分账与排班记录"
+            title="登录后查看决策、分配与排班记录"
             desc="个人记录保存在账号下，可在其他设备继续使用。"
             action={
               <Button
@@ -197,14 +207,19 @@ export default function Account() {
               {AVATAR_IDS.map((id, i) => (
                 <button
                   key={id}
+                  ref={(el) => {
+                    swatchRefs.current[i] = el;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={user.avatar === id}
-                  aria-label={`头像配色 ${id}`}
+                  aria-label={`头像配色 ${i + 1}`}
+                  tabIndex={user.avatar === id ? 0 : -1}
                   className="ws-swatch"
                   data-active={user.avatar === id ? 'true' : 'false'}
                   style={{ background: AVATAR_COLORS[i] }}
                   onClick={() => pickAvatar(id)}
+                  onKeyDown={(e) => onSwatchKeyDown(e, i)}
                 />
               ))}
             </div>
@@ -270,99 +285,103 @@ export default function Account() {
             ariaLabel="我的内容"
             items={[
               { value: 'decisions', label: '我的决策', count: decisionItems.length },
-              { value: 'splits', label: '我的分账', count: splitItems.length },
+              { value: 'splits', label: '我的分配', count: splitItems.length },
               { value: 'schedules', label: '我的排班', count: scheduleItems.length }
             ]}
+            panels={{
+              decisions: (
+                <div className="ws-tabs-panel">
+                  <ListBody
+                    state={decisions}
+                    empty={{
+                      icon: 'list' as const,
+                      title: '暂无参与过的决策',
+                      desc: '可发起决策，或通过他人分享的链接参与投票。',
+                      href: '/new',
+                      action: '发起决策'
+                    }}
+                    renderItem={(d) => (
+                      <Link key={d.id} href={`/d/${d.id}`} className="ws-row">
+                        <div className="ws-row__body">
+                          <div className="ws-row__title truncate">{d.title}</div>
+                          <div className="ws-row__sub">
+                            <Badge tone="outline">{METHOD_META[d.method as Method]?.label || '决策'}</Badge>
+                            <span style={{ marginLeft: 8 }}>{fmtRelative(d.createdAt)}</span>
+                          </div>
+                        </div>
+                        {statusBadge(d.status)}
+                      </Link>
+                    )}
+                  />
+                </div>
+              ),
+              splits: (
+                <div className="ws-tabs-panel">
+                  <ListBody
+                    state={splits}
+                    empty={{
+                      icon: 'scale' as const,
+                      title: '暂无分配方案',
+                      desc: 'AA、房租与物品分配在此计算。',
+                      href: '/split',
+                      action: '进入分配'
+                    }}
+                    renderItem={(s) => {
+                      const transferCount = s.result?.transfers?.length ?? s.result?.transferCount ?? 0;
+                      const memberCount = s.payload?.members?.length ?? 0;
+                      return (
+                        <Link key={s.id} href={`/split/${s.id}`} className="ws-row">
+                          <div className="ws-row__body">
+                            <div className="ws-row__title truncate">{s.title}</div>
+                            <div className="ws-row__sub">
+                              <Badge tone="outline">{s.kindLabel || s.kind}</Badge>
+                              <span style={{ marginLeft: 8 }}>
+                                <span className="num">{memberCount}</span> 人 ·{' '}
+                                <span className="num">{transferCount}</span> 笔转账
+                              </span>
+                            </div>
+                          </div>
+                          <span className="t-xs muted nowrap">{fmtRelative(s.createdAt)}</span>
+                        </Link>
+                      );
+                    }}
+                  />
+                </div>
+              ),
+              schedules: (
+                <div className="ws-tabs-panel">
+                  <ListBody
+                    state={schedules}
+                    empty={{
+                      icon: 'calendar' as const,
+                      title: '暂无排班表',
+                      desc: '值日、值班与轮班在此安排。',
+                      href: '/schedule',
+                      action: '进入排班'
+                    }}
+                    renderItem={(s) => {
+                      const slotCount = s.payload?.slots?.length ?? 0;
+                      const score = s.result?.fairness?.score;
+                      const verdict = s.result?.fairness?.verdict;
+                      return (
+                        <Link key={s.id} href={`/schedule/${s.id}`} className="ws-row">
+                          <div className="ws-row__body">
+                            <div className="ws-row__title truncate">{s.title}</div>
+                            <div className="ws-row__sub">
+                              <span className="num">{slotCount}</span> 个时段
+                              {typeof score === 'number' ? ` · 公平度 ${score} 分` : ''}
+                              {verdict ? ` · ${verdict}` : ''}
+                            </div>
+                          </div>
+                          <span className="t-xs muted nowrap">{fmtRelative(s.createdAt)}</span>
+                        </Link>
+                      );
+                    }}
+                  />
+                </div>
+              )
+            }}
           />
-          <div style={{ marginTop: 'var(--s-4)' }}>
-            {tab === 'decisions' ? (
-              <ListBody
-                state={decisions}
-                empty={{
-                  icon: 'list' as const,
-                  title: '暂无参与过的决策',
-                  desc: '可发起决策，或通过他人分享的链接参与投票。',
-                  href: '/new',
-                  action: '发起决策'
-                }}
-                renderItem={(d) => (
-                  <Link key={d.id} href={`/d/${d.id}`} className="ws-row">
-                    <div className="ws-row__body">
-                      <div className="ws-row__title truncate">{d.title}</div>
-                      <div className="ws-row__sub">
-                        <Badge tone="outline">{METHOD_LABEL[d.method] || '决策'}</Badge>
-                        <span style={{ marginLeft: 8 }}>{fmtRelative(d.createdAt)}</span>
-                      </div>
-                    </div>
-                    {statusBadge(d.status)}
-                  </Link>
-                )}
-              />
-            ) : null}
-
-            {tab === 'splits' ? (
-              <ListBody
-                state={splits}
-                empty={{
-                  icon: 'scale' as const,
-                  title: '暂无分账方案',
-                  desc: 'AA、房租与物品分配在此计算。',
-                  href: '/split',
-                  action: '进入分账'
-                }}
-                renderItem={(s) => {
-                  const transferCount = s.result?.transfers?.length ?? s.result?.transferCount ?? 0;
-                  const memberCount = s.payload?.members?.length ?? 0;
-                  return (
-                    <Link key={s.id} href={`/split/${s.id}`} className="ws-row">
-                      <div className="ws-row__body">
-                        <div className="ws-row__title truncate">{s.title}</div>
-                        <div className="ws-row__sub">
-                          <Badge tone="outline">{s.kindLabel || s.kind}</Badge>
-                          <span style={{ marginLeft: 8 }}>
-                            <span className="num">{memberCount}</span> 人 ·{' '}
-                            <span className="num">{transferCount}</span> 笔转账
-                          </span>
-                        </div>
-                      </div>
-                      <span className="t-xs muted nowrap">{fmtRelative(s.createdAt)}</span>
-                    </Link>
-                  );
-                }}
-              />
-            ) : null}
-
-            {tab === 'schedules' ? (
-              <ListBody
-                state={schedules}
-                empty={{
-                  icon: 'calendar' as const,
-                  title: '暂无排班表',
-                  desc: '值日、值班与轮班在此安排。',
-                  href: '/schedule',
-                  action: '进入排班'
-                }}
-                renderItem={(s) => {
-                  const slotCount = s.payload?.slots?.length ?? 0;
-                  const score = s.result?.fairness?.score;
-                  const verdict = s.result?.fairness?.verdict;
-                  return (
-                    <Link key={s.id} href={`/schedule/${s.id}`} className="ws-row">
-                      <div className="ws-row__body">
-                        <div className="ws-row__title truncate">{s.title}</div>
-                        <div className="ws-row__sub">
-                          <span className="num">{slotCount}</span> 个时段
-                          {typeof score === 'number' ? ` · 公平度 ${score} 分` : ''}
-                          {verdict ? ` · ${verdict}` : ''}
-                        </div>
-                      </div>
-                      <span className="t-xs muted nowrap">{fmtRelative(s.createdAt)}</span>
-                    </Link>
-                  );
-                }}
-              />
-            ) : null}
-          </div>
         </Card>
       </section>
 
@@ -411,7 +430,7 @@ export default function Account() {
           <div className="ws-setting">
             <div className="stack-1">
               <div className="ws-row__title">导出我的数据</div>
-              <div className="t-xs muted">将本人发起的决策、投票、分账与排班记录导出为 JSON 文件。</div>
+              <div className="t-xs muted">将本人发起的决策、投票、分配与排班记录导出为 JSON 文件。</div>
             </div>
             <Button
               variant="secondary"
@@ -482,7 +501,7 @@ export default function Account() {
   );
 }
 
-/* 列表三态封装：loading / error / empty / items */
+/** 列表三态封装：loading / error / empty / items 渲染 */
 function ListBody<T>({
   state,
   empty,

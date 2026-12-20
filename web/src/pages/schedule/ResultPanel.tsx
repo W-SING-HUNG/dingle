@@ -36,7 +36,7 @@ export function ResultPanel({ previewing, err, result, draft, showExportHint }: 
           {err}
         </div>
       )}
-      <div style={{ marginTop: 'var(--s-4)' }}>
+      <div className="tl-result-body">
         {previewing ? (
           <div className="stack-3" aria-busy="true">
             <div className="dg-skel dg-skel--title" />
