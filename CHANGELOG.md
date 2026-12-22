@@ -38,6 +38,7 @@
 - **QA 脚本**：a11y 规则标签包含 `wcag22a` / `wcag22aa`；冒烟检查 robots / sitemap / 软 404 / 安全头 / 健康字段；e2e 覆盖空间设置改名流程；QA 编排脚本在退出时清理信号与进程。
 - **工程口径**：`verify` 顺序为 lint → format:check → typecheck → 后端测试 → 前端单测 → 构建；CI 依赖审计 `npm audit --audit-level=high` 失败即阻断，当前依赖树 0 告警（Vitest 5.1.2）；新增独立 Docker 构建任务（镜像标签 `dingle:ci`）；Dependabot 覆盖 npm、github-actions 与 docker。
 - **测试隔离**：API 集成测试使用独立临时数据库、临时静态目录（`DINGLE_DIST`）与随机端口，不依赖仓库预先构建的 `dist/`，干净克隆后可直接运行。
+- **依赖升级**：测试环境 `jsdom` 26.1.0 → 31.3.0（`parse5` 7.3.0 → 8.1.1），修复 `GHSA-wp8c-jm64-5g84` 高危告警；`npm audit --audit-level=high` 0 告警。
 
 ### 修复
 
