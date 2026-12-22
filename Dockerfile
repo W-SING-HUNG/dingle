@@ -4,7 +4,7 @@
 # 运行镜像里不需要 node_modules；react/react-dom 只在前端构建阶段使用。
 
 # ---------- 构建阶段：编译前端静态产物 ----------
-FROM node:22-slim AS builder
+FROM node:26-slim AS builder
 
 WORKDIR /app
 
@@ -26,7 +26,7 @@ RUN npm run build
 # 版本要求：运行时 node:sqlite 自 Node 22.5.0 内置；构建/测试工具链（Vite 7 / Vitest 5）需 >= 22.12.0。
 # node:22-slim 当前主版本满足两项要求。
 # 上线前可执行：docker run --rm node:22-slim node -v 核对主版本。
-FROM node:22-slim AS runtime
+FROM node:26-slim AS runtime
 
 WORKDIR /app
 
