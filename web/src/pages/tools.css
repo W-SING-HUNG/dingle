@@ -398,7 +398,7 @@
   gap: var(--s-1);
   height: 28px;
   padding: 0 var(--s-3);
-  border-radius: var(--r-full);
+  border-radius: var(--r-sm);
   background: var(--surface);
   border: var(--bw) solid var(--line-2);
   font-size: var(--t-xs);
@@ -583,7 +583,7 @@
   gap: var(--s-1);
   font-size: var(--t-sm);
   padding: 6px var(--s-3);
-  border-radius: var(--r-full);
+  border-radius: var(--r-sm);
   background: var(--surface);
   border: var(--bw) solid var(--line);
 }
@@ -611,15 +611,15 @@
 }
 
 .tl-load__bar {
-  height: 8px;
-  border-radius: var(--r-full);
+  height: 5px;
+  border-radius: 2.5px;
   background: var(--track);
   overflow: hidden;
 }
 
 .tl-load__fill {
   height: 100%;
-  border-radius: var(--r-full);
+  border-radius: 2.5px;
   background: var(--track-fill);
   transition: width var(--dur-slow) var(--ease-out);
 }

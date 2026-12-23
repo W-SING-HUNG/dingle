@@ -1,7 +1,7 @@
 /**
  * 排班求解结果视图：评分环、班表、每人负载、约束与缺口、调整建议。
  */
-import { Avatar, Badge, Icon, ScoreRing } from '../../ui';
+import { Avatar, Badge, CopyButton, Icon, ScoreRing } from '../../ui';
 import type { SchedDraft, SchedResult } from './types';
 
 function Advice({ draft, result }: { draft: SchedDraft; result: SchedResult }) {
@@ -35,6 +35,11 @@ export function ScheduleResultView({ draft, result }: { draft: SchedDraft; resul
   const loads = result.loads || [];
   const violations = result.violations || [];
   const unmet = result.unmet || [];
+  const scheduleText = [
+    '排班表',
+    ...assignments.map((a) => `${a.label}（${a.date}）：${a.memberNames.join('、') || '缺人'}`),
+    ...loads.map((l) => `${l.name}：${l.count} 班`)
+  ].join('\n');
 
   return (
     <div className="stack-5">
@@ -64,6 +69,7 @@ export function ScheduleResultView({ draft, result }: { draft: SchedDraft; resul
             存在缺口
           </Badge>
         )}
+        <CopyButton text={scheduleText} label="复制班表" />
       </div>
 
       <div>

@@ -3,18 +3,19 @@
  * 数据：GET /api/spaces/:id → { space, decisions }
  * 资料编辑：PATCH /api/spaces/:id（仅可管理者）；成员角色调整：PATCH /api/spaces/:id/members/:userId。
  */
-import { useState, type ReactNode } from 'react';
-import { useAction, useAsync, useDocTitle } from '../lib/hooks';
+import { useEffect, useState } from 'react';
+import { useAction, useAsync } from '../lib/hooks';
 import { api, errorText } from '../lib/api';
-import { copyText } from '../lib/download';
 import { Link } from '../lib/router';
 import { useSession } from '../lib/session';
-import { fmtDate, fmtDateTime, pct } from '../lib/format';
+import { fmtDate, fmtDateTime, fmtDuration, fmtRelative, pct } from '../lib/format';
 import { toast } from '../lib/toast';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
+  CopyButton,
   EmptyState,
   ErrorPanel,
   Field,
@@ -22,48 +23,53 @@ import {
   Input,
   Modal,
   Panel,
+  Progress,
   Select,
-  Skeleton,
-  Stat
+  Skeleton
 } from '../ui';
+import { METHOD_META } from './decision/meta';
 import type { DecisionDTO } from './decision/types';
 import './workspace.css';
 
-type Member = {
+type Role = 'owner' | 'admin' | 'member';
+
+type MemberDTO = {
   id: string;
   name: string;
-  avatar: string;
-  role: 'owner' | 'admin' | 'member';
+  avatar: string | null;
+  role: Role;
   joinedAt: string;
   decisionsJoined: number;
 };
 
-type SpaceDetail = {
+type SpaceDTO = {
   id: string;
   name: string;
   purpose: string;
   purposeLabel: string;
-  role: string | null;
+  role: Role | null;
   memberCount: number;
   decisionCount: number;
   openDecisionCount: number;
-  members: Member[];
-  stats: {
+  createdAt: string;
+  lastActiveAt: string | null;
+  members?: MemberDTO[];
+  stats?: {
     decisions: number;
     open: number;
     closed: number;
     medianResolveHours: number;
     participationPct: number;
   };
-  canManage: boolean;
-  ownerId: string;
+  canManage?: boolean;
+  ownerId?: string;
 };
 
-type SpaceResponse = { space: SpaceDetail; decisions: DecisionDTO[] };
+type SpaceResponse = { space: SpaceDTO; decisions: DecisionDTO[] };
 
-type Invite = { code: string; url: string; expiresAt: string | null };
+type InviteResp = { code: string; url: string; expiresAt: string | null };
 
-const PURPOSE_OPTIONS: { id: string; label: string }[] = [
+const PURPOSE_OPTIONS = [
   { id: 'dorm', label: '宿舍' },
   { id: 'family', label: '家庭' },
   { id: 'club', label: '社团' },
@@ -72,358 +78,332 @@ const PURPOSE_OPTIONS: { id: string; label: string }[] = [
   { id: 'other', label: '其他' }
 ];
 
-/** 按用途 id 匹配场景说明；与后端 purpose 枚举一一对应 */
-const PURPOSE_BLURB: Record<string, string> = {
-  dorm: '共同决定合租安排、值日与公共开支。',
-  family: '家庭事项投票、预算与日程安排。',
-  club: '活动策划、干事分工与成员意见收集。',
-  team: '项目排期、方案选择与团队决议。',
-  class: '班级事务、活动安排与意见收集。',
-  other: '小群体的共同事项，凭邀请码加入。'
+const ROLE_LABEL: Record<Role, string> = {
+  owner: '创建者',
+  admin: '管理员',
+  member: '成员'
 };
 
-function Section({
-  title,
-  hint,
-  action,
-  children
-}: {
-  title: string;
-  hint?: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
+/** 空间内决策紧凑行卡，与工作台列表同一版式 */
+function SpaceDecisionRow({ d }: { d: DecisionDTO }) {
+  const pending = d.myParticipant && !d.myParticipant.hasVoted;
   return (
-    <section className="ws-section">
-      <div className="ws-section__head">
-        <div className="stack-1">
-          <h2 className="ws-section__title">{title}</h2>
-          {hint ? <span className="ws-section__hint">{hint}</span> : null}
+    <Link href={`/d/${d.id}`} className="ws-drow">
+      <span className="ws-drow__bar" data-status={pending ? 'pending' : 'open'} aria-hidden="true" />
+      <div className="ws-drow__main">
+        <div className="ws-drow__top">
+          <span className="ws-drow__title clamp-2">{d.title}</span>
+          <Badge tone="outline">{METHOD_META[d.method]?.label || '决策'}</Badge>
         </div>
-        {action}
+        <div className="ws-drow__meta">
+          {d.deadline ? <span>截止 {fmtDate(d.deadline)}</span> : <span>不限截止时间</span>}
+          <span className="ws-drow__dot" aria-hidden="true" />
+          <span className="num">
+            {d.votedCount}/{d.participantCount} 已投
+          </span>
+        </div>
       </div>
-      {children}
-    </section>
+      <div className="ws-drow__side">
+        <span className="ws-drow__status" data-status={pending ? 'pending' : 'open'}>
+          {pending ? '待投票' : '进行中'}
+        </span>
+        <Progress thin value={d.participationPct} label="参与进度" />
+        <Icon name="chevron-right" size={16} className="ws-drow__chevron" />
+      </div>
+    </Link>
   );
 }
 
 export default function Space({ id }: { id?: string }) {
-  useDocTitle('空间详情');
   const { user } = useSession();
+  const res = useAsync<SpaceResponse>(() => api.get(`/api/spaces/${id}`), [id]);
 
-  const space = useAsync<SpaceResponse>(() => api.get(`/api/spaces/${id}`), [id]);
-
-  const [invite, setInvite] = useState<Invite | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [removing, setRemoving] = useState<Member | null>(null);
-  const [roleTargetId, setRoleTargetId] = useState<string | null>(null);
+  const [invite, setInvite] = useState<InviteResp | null>(null);
+  const inviteAction = useAction(async () => {
+    const r = await api.post<InviteResp>(`/api/spaces/${id}/invites`, {});
+    setInvite(r);
+    setInviteOpen(true);
+  });
+
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [draftName, setDraftName] = useState('');
   const [draftPurpose, setDraftPurpose] = useState('other');
-  const [settingsError, setSettingsError] = useState<string | null>(null);
-
-  const inviteAction = useAction(async () => {
-    const res = await api.post<Invite>(`/api/spaces/${id}/invites`, {});
-    setInvite(res);
+  const settingsAction = useAction(async () => {
+    const name = draftName.trim();
+    if (name.length < 2 || name.length > 30) {
+      toast.error('空间名称需为 2–30 个字');
+      return;
+    }
+    const r = await api.patch<{ space: SpaceDTO }>(`/api/spaces/${id}`, { name, purpose: draftPurpose });
+    toast.success('空间资料已更新');
+    setSettingsOpen(false);
+    res.reload();
+    return r.space;
   });
 
+  const [removing, setRemoving] = useState<MemberDTO | null>(null);
   const removeAction = useAction(async () => {
     if (!removing) return;
     await api.del(`/api/spaces/${id}/members/${removing.id}`);
-    toast.success(removing.id === user?.id ? '已退出该空间' : `已移除 ${removing.name}`);
+    toast.success(removing.id === user?.id ? '已退出空间' : `已移除 ${removing.name}`);
     setRemoving(null);
-    space.reload();
+    res.reload();
   });
 
-  const roleAction = useAction(async (member: Member, role: 'admin' | 'member') => {
-    const res = await api.patch<{ space: SpaceDetail }>(`/api/spaces/${id}/members/${member.id}`, {
-      role
-    });
-    space.setData((prev) => (prev ? { ...prev, space: res.space } : prev));
-    toast.success(role === 'admin' ? `已将 ${member.name} 设为管理员` : `已将 ${member.name} 降为成员`);
+  const roleAction = useAction(async (member: MemberDTO, role: Role) => {
+    await api.patch(`/api/spaces/${id}/members/${member.id}`, { role });
+    toast.success(`${member.name} 已设为${ROLE_LABEL[role]}`);
+    res.reload();
   });
 
-  const settingsAction = useAction(
-    async () => {
-      const name = draftName.trim();
-      if (name.length < 2 || name.length > 30) {
-        setSettingsError('空间名称需为 2–30 个字');
-        return;
-      }
-      const res = await api.patch<{ space: SpaceDetail }>(`/api/spaces/${id}`, {
-        name,
-        purpose: draftPurpose
-      });
-      space.setData((prev) => (prev ? { ...prev, space: res.space } : prev));
-      toast.success('空间资料已更新');
-      setSettingsOpen(false);
-      space.reload();
-    },
-    { onError: (err) => setSettingsError(errorText(err)) }
-  );
+  const s = res.data?.space;
+  const decisions = res.data?.decisions || [];
+  const members = s?.members || [];
 
-  const openSettings = () => {
-    const current = space.data?.space;
-    if (!current) return;
-    setDraftName(current.name);
-    setDraftPurpose(current.purpose);
-    setSettingsError(null);
-    setSettingsOpen(true);
-  };
+  useEffect(() => {
+    if (!s) return;
+    setDraftName(s.name);
+    setDraftPurpose(s.purpose);
+  }, [settingsOpen, s]);
 
-  const openInvite = () => {
-    setInviteOpen(true);
-    if (invite) return;
-    void inviteAction.run();
-  };
-
-  const copy = async (text: string) => {
-    const ok = await copyText(text);
-    if (ok) toast.success('已复制到剪贴板');
-    else toast.error('复制失败，请手动复制');
-  };
-
-  if (space.loading) {
+  if (res.loading) {
     return (
       <div className="page ws-page">
         <div className="stack-4">
           <Skeleton lines={2} />
+          <Skeleton lines={3} />
           <Skeleton lines={3} />
         </div>
       </div>
     );
   }
 
-  if (space.error) {
+  if (res.error) {
     return (
       <div className="page ws-page">
-        <ErrorPanel title="空间读取失败" desc={errorText(space.error)} onRetry={() => space.reload()} />
+        <ErrorPanel title="空间读取失败" desc={errorText(res.error)} onRetry={() => res.reload()} />
       </div>
     );
   }
 
-  const s = space.data?.space;
   if (!s) return null;
 
-  const decisions = space.data?.decisions || [];
-  const isOwner = s.role === 'owner';
-  const myMember = s.members.find((m) => m.id === user?.id);
-  const inviteUrl = invite ? `${window.location.origin}${invite.url}` : '';
-
-  const handleRole = async (member: Member, role: 'admin' | 'member') => {
-    setRoleTargetId(member.id);
-    try {
-      await roleAction.run(member, role);
-    } finally {
-      setRoleTargetId(null);
-    }
-  };
+  const isOwner = s.ownerId === user?.id;
+  const adminCount = members.filter((m) => m.role !== 'member').length;
+  const stats = s.stats;
+  const kpis = [
+    { label: '成员', value: s.memberCount, hint: `${adminCount} 名管理员` },
+    { label: '空间决策', value: s.decisionCount, hint: `已办结 ${stats?.closed ?? 0} 项` },
+    { label: '进行中', value: s.openDecisionCount, hint: '待投票的决策' },
+    { label: '平均参与率', value: pct(stats?.participationPct), hint: '参与者平均投票比例' }
+  ];
 
   return (
     <div className="page ws-page">
+      {/* 页头 */}
       <section className="ws-hero">
+        <div className="ws-hero__icon" aria-hidden="true">
+          <Icon name="users" size={24} />
+        </div>
         <div className="stack-2">
           <div className="eyebrow">空间</div>
           <h1 className="ws-hero__title">{s.name}</h1>
-          <p className="ws-hero__sub">{PURPOSE_BLURB[s.purpose] || PURPOSE_BLURB.other}</p>
-          <div className="ws-dcard__meta">
+          <p className="ws-hero__sub">
             <Badge tone="outline">{s.purposeLabel}</Badge>
-            <span className="t-xs muted">加入于 {fmtDate(myMember?.joinedAt || '')}</span>
-          </div>
+            {s.role ? <span className="ws-hero__role">你的身份：{ROLE_LABEL[s.role]}</span> : null}
+            <span className="ws-hero__role">创建于 {fmtDate(s.createdAt)}</span>
+          </p>
         </div>
         <div className="ws-hero__actions">
-          <Button variant="secondary" icon="share" onClick={openInvite}>
+          <Button variant="primary" icon="plus" onClick={() => void inviteAction.run()}>
             邀请成员
           </Button>
-          {s.canManage && (
-            <Button variant="ghost" icon="settings" onClick={openSettings}>
+          {s.canManage ? (
+            <Button variant="secondary" icon="settings" onClick={() => setSettingsOpen(true)}>
               管理空间
             </Button>
-          )}
+          ) : null}
         </div>
       </section>
 
-      <section className="ws-stats">
-        <Card padSm>
-          <Stat label="成员" value={s.memberCount} unit="人" />
-        </Card>
-        <Card padSm>
-          <Stat label="决策" value={s.decisionCount} unit="个" />
-        </Card>
-        <Card padSm>
-          <Stat label="进行中" value={s.openDecisionCount} unit="个" />
-        </Card>
-        <Card padSm>
-          <Stat label="平均参与率" value={pct(s.stats.participationPct)} />
-        </Card>
+      {/* KPI 带 */}
+      <section className="ws-kpis">
+        {kpis.map((k) => (
+          <Card key={k.label} padSm className="ws-kpi">
+            <span className="ws-kpi__label">{k.label}</span>
+            <span className="ws-kpi__value">
+              <span className="num">{k.value}</span>
+            </span>
+            <span className="ws-kpi__hint">{k.hint}</span>
+          </Card>
+        ))}
       </section>
 
-      <Section title="空间决策" hint="本空间内已发起与进行中的决策">
-        {decisions.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon="list"
-              title="空间内还没有决策"
-              desc="发起决策并选择归属本空间后，会集中展示在空间内。"
-              action={
-                <Link href="/new">
-                  <Button size="sm" variant="primary" icon="plus">
-                    发起决策
-                  </Button>
-                </Link>
-              }
-            />
-          </Card>
-        ) : (
-          <div className="ws-grid ws-grid--2">
-            {decisions.map((d) => (
-              <Card key={d.id} hover className="ws-dcard">
-                <div className="grow">
-                  <Link href={`/d/${d.id}`} className="ws-dcard__title clamp-2">
-                    {d.title}
-                  </Link>
-                  <div className="ws-dcard__meta">
-                    <span className="t-xs muted">截止 {d.deadline ? fmtDateTime(d.deadline) : '不限'}</span>
-                  </div>
-                </div>
-                <div className="ws-dcard__foot">
-                  <span className="t-xs muted">
-                    <span className="num">{d.votedCount}</span>/{d.participantCount} 参与
-                  </span>
-                  <Link href={`/d/${d.id}`} className="ws-dcard__link">
-                    查看 <Icon name="chevron-right" size={14} />
-                  </Link>
-                </div>
-              </Card>
-            ))}
+      <div className="ws-layout">
+        {/* 左栏：空间决策 */}
+        <section className="ws-main">
+          <div className="ws-toolbar">
+            <h2 className="ws-side__title">空间决策</h2>
+            <Link href="/new">
+              <Button size="sm" variant="secondary" icon="plus">
+                新建决策
+              </Button>
+            </Link>
           </div>
-        )}
-      </Section>
+          {decisions.length > 0 ? (
+            <div className="ws-list">
+              {decisions.map((d) => (
+                <SpaceDecisionRow key={d.id} d={d} />
+              ))}
+            </div>
+          ) : (
+            <Card>
+              <EmptyState
+                icon="inbox"
+                title="这个空间还没有决策"
+                desc="发起一个决策并把链接分享给空间成员，投票结果会集中展示在这里。"
+                action={
+                  <Link href="/new">
+                    <Button size="sm" variant="primary" icon="plus">
+                      新建决策
+                    </Button>
+                  </Link>
+                }
+              />
+            </Card>
+          )}
+        </section>
 
-      <Section title="成员" hint="成员名单与角色；仅空间所有者可调整管理员角色">
-        <Card padSm>
-          <div className="ws-members">
-            {s.members.map((m) => {
-              const isSelf = m.id === user?.id;
-              const owner = m.id === s.ownerId;
-              const canRemove = !owner && (s.canManage || isSelf);
-              const canSetRole = isOwner && !owner && !isSelf;
-              return (
-                <div key={m.id} className="ws-member">
-                  <div className="ws-member__avatar">{m.name.slice(0, 1)}</div>
-                  <div className="grow">
-                    <div className="row row-2 wrap" style={{ gap: 8 }}>
-                      <strong>{m.name}</strong>
-                      {owner ? (
-                        <Badge tone="jade">所有者</Badge>
-                      ) : m.role === 'admin' ? (
-                        <Badge tone="brand">管理员</Badge>
-                      ) : null}
-                    </div>
-                    <span className="t-xs muted">
-                      {m.decisionsJoined} 个决策参与 · 加入于 {fmtDate(m.joinedAt)}
+        {/* 右栏：成员 + 概览 */}
+        <aside className="ws-side">
+          <Panel className="ws-side__panel">
+            <div className="ws-side__head">
+              <h2 className="ws-side__title">成员</h2>
+              <span className="t-xs muted">{s.memberCount} 人</span>
+            </div>
+            <div className="ws-member-list">
+              {members.map((m) => {
+                const isSelf = m.id === user?.id;
+                const canSetRole = isOwner && !isSelf && m.role !== 'owner';
+                const canRemove = !isOwner && (s.canManage || isSelf);
+                return (
+                  <div key={m.id} className="ws-member-row">
+                    <Avatar name={m.name} avatar={m.avatar} size="sm" />
+                    <span className="grow">
+                      <span className="ws-member-row__name">
+                        <span className="truncate">{m.name}</span>
+                        {m.role === 'owner' ? (
+                          <Badge tone="brand">创建者</Badge>
+                        ) : m.role === 'admin' ? (
+                          <Badge tone="gold">管理员</Badge>
+                        ) : (
+                          <Badge tone="outline">成员</Badge>
+                        )}
+                      </span>
+                      <span className="ws-member-row__sub">
+                        加入于 {fmtDate(m.joinedAt)}
+                        {m.decisionsJoined > 0 ? ` · 参与 ${m.decisionsJoined} 次` : ''}
+                      </span>
                     </span>
-                  </div>
-                  <div className="ws-member__actions">
-                    {canSetRole && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        loading={roleTargetId === m.id && roleAction.pending}
-                        onClick={() => handleRole(m, m.role === 'admin' ? 'member' : 'admin')}
+                    {canSetRole ? (
+                      <Select
+                        aria-label={`调整 ${m.name} 的角色`}
+                        value={m.role}
+                        onChange={(e) => void roleAction.run(m, e.target.value as Role)}
+                        className="ws-member-row__select"
                       >
-                        {m.role === 'admin' ? '降为成员' : '设为管理员'}
-                      </Button>
-                    )}
-                    {canRemove && (
-                      <Button variant="danger" size="sm" icon="trash" onClick={() => setRemoving(m)}>
+                        <option value="admin">管理员</option>
+                        <option value="member">成员</option>
+                      </Select>
+                    ) : null}
+                    {canRemove ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="ws-member-row__danger"
+                        onClick={() => setRemoving(m)}
+                      >
                         {isSelf ? '退出空间' : '移除'}
                       </Button>
-                    )}
+                    ) : null}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      </Section>
+                );
+              })}
+            </div>
+          </Panel>
 
-      <Section
-        title="空间说明"
-        hint="成员可据此理解共同事项的分工与边界"
-        action={
-          s.canManage ? (
-            <Button size="sm" variant="ghost" icon="edit" onClick={openSettings}>
-              编辑资料
-            </Button>
-          ) : undefined
-        }
-      >
-        <Panel>
-          <dl className="dg-kv dg-kv--grid">
-            <dt>用途</dt>
-            <dd>{s.purposeLabel}</dd>
-            <dt>成员规模</dt>
-            <dd>{s.memberCount} 人</dd>
-            <dt>办结决策</dt>
-            <dd>{s.stats.closed} 个</dd>
-            <dt>平均办结耗时</dt>
-            <dd>{s.stats.medianResolveHours ? `${s.stats.medianResolveHours} 小时` : '暂无'}</dd>
-          </dl>
-        </Panel>
-      </Section>
+          <Panel className="ws-side__panel">
+            <div className="ws-side__head">
+              <h2 className="ws-side__title">空间概览</h2>
+            </div>
+            <dl className="ws-overview">
+              <div>
+                <dt>用途</dt>
+                <dd>{s.purposeLabel}</dd>
+              </div>
+              <div>
+                <dt>创建时间</dt>
+                <dd>{fmtDateTime(s.createdAt)}</dd>
+              </div>
+              <div>
+                <dt>平均办结耗时</dt>
+                <dd>{stats ? fmtDuration(stats.medianResolveHours) : '—'}</dd>
+              </div>
+              <div>
+                <dt>最近活跃</dt>
+                <dd>{fmtRelative(s.lastActiveAt)}</dd>
+              </div>
+            </dl>
+          </Panel>
+        </aside>
+      </div>
 
+      {/* 邀请成员弹窗 */}
       <Modal
         open={inviteOpen}
         title="邀请成员"
-        onClose={() => setInviteOpen(false)}
+        desc="把邀请链接或邀请码发给同学，加入后即可参与本空间的决策。"
+        onClose={() => !inviteAction.pending && setInviteOpen(false)}
         footer={
-          <Button variant="primary" onClick={() => setInviteOpen(false)}>
-            完成
+          <Button variant="ghost" onClick={() => setInviteOpen(false)}>
+            关闭
           </Button>
         }
       >
-        {inviteAction.pending ? (
-          <div className="stack-2" style={{ padding: 16 }}>
-            <div className="dg-spinner" aria-label="正在生成邀请链接" />
-            <span className="t-sm muted">正在生成邀请链接…</span>
-          </div>
-        ) : invite ? (
+        {invite ? (
           <div className="stack-3">
-            <Field
-              label="邀请码"
-              hint={invite.expiresAt ? `有效期至 ${fmtDateTime(invite.expiresAt)}` : '长期有效'}
-            >
-              <div className="row row-2">
-                <input readOnly value={invite.code} className="dg-input" aria-label="邀请码" />
-                <Button variant="quiet" size="sm" icon="copy" onClick={() => copy(invite.code)}>
-                  复制邀请码
-                </Button>
-              </div>
-            </Field>
             <Field label="邀请链接">
               <div className="row row-2">
-                <input readOnly value={inviteUrl} className="dg-input" aria-label="邀请链接" />
-                <Button variant="quiet" size="sm" icon="copy" onClick={() => copy(inviteUrl)}>
-                  复制链接
-                </Button>
+                <Input readOnly value={invite.url} className="grow" aria-label="邀请链接" />
+                <CopyButton text={invite.url} label="复制链接" />
               </div>
             </Field>
-            <p className="t-xs muted">链接可直接发送到群聊，凭码加入空间。</p>
+            <Field label="邀请码">
+              <div className="row row-2">
+                <Input readOnly value={invite.code} className="grow" aria-label="邀请码" />
+                <CopyButton text={invite.code} label="复制邀请码" />
+              </div>
+            </Field>
+            {invite.expiresAt ? (
+              <p className="t-xs muted">链接有效期至 {fmtDateTime(invite.expiresAt)}</p>
+            ) : null}
           </div>
         ) : (
-          <div className="stack-2">
-            <span className="t-sm muted">邀请链接生成失败，请重试。</span>
-            <Button variant="secondary" size="sm" onClick={() => void inviteAction.run()}>
-              重新生成
+          <div className="stack-3">
+            <p className="t-sm muted">点击「生成邀请」后，系统会生成一条可分享的邀请链接。</p>
+            <Button variant="primary" loading={inviteAction.pending} onClick={() => void inviteAction.run()}>
+              生成邀请
             </Button>
           </div>
         )}
       </Modal>
 
+      {/* 管理空间弹窗 */}
       <Modal
         open={settingsOpen}
-        title="空间资料"
+        title="管理空间"
+        desc="空间资料"
         onClose={() => !settingsAction.pending && setSettingsOpen(false)}
         footer={
           <>
@@ -433,7 +413,6 @@ export default function Space({ id }: { id?: string }) {
             <Button
               variant="primary"
               loading={settingsAction.pending}
-              disabled={settingsAction.pending}
               onClick={() => void settingsAction.run()}
             >
               保存
@@ -442,26 +421,20 @@ export default function Space({ id }: { id?: string }) {
         }
       >
         <div className="stack-3">
-          <Field
-            label="空间名称"
-            required
-            error={settingsError ?? undefined}
-            htmlFor="space-setting-name"
-            hint="2–30 个字"
-          >
+          <Field label="空间名称" required>
             <Input
               id="space-setting-name"
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               maxLength={30}
-              aria-invalid={Boolean(settingsError)}
+              aria-label="空间名称"
             />
           </Field>
-          <Field label="空间用途" required htmlFor="space-setting-purpose">
+          <Field label="空间用途">
             <Select
-              id="space-setting-purpose"
               value={draftPurpose}
               onChange={(e) => setDraftPurpose(e.target.value)}
+              aria-label="空间用途"
             >
               {PURPOSE_OPTIONS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -473,13 +446,19 @@ export default function Space({ id }: { id?: string }) {
         </div>
       </Modal>
 
+      {/* 移除 / 退出确认 */}
       <Modal
         open={Boolean(removing)}
         title={removing?.id === user?.id ? '退出空间' : '移除成员'}
+        desc={
+          removing?.id === user?.id
+            ? '退出后将不再参与本空间的决策，需要重新凭邀请码加入。'
+            : `移除后，${removing?.name} 将不再参与本空间的决策。`
+        }
         onClose={() => !removeAction.pending && setRemoving(null)}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setRemoving(null)} disabled={removeAction.pending}>
+            <Button variant="ghost" disabled={removeAction.pending} onClick={() => setRemoving(null)}>
               取消
             </Button>
             <Button variant="danger" loading={removeAction.pending} onClick={() => void removeAction.run()}>
@@ -487,13 +466,7 @@ export default function Space({ id }: { id?: string }) {
             </Button>
           </>
         }
-      >
-        <p className="t-sm">
-          {removing?.id === user?.id
-            ? '退出后将不再收到本空间的决策通知，需要重新凭邀请码加入。'
-            : `移除后，${removing?.name} 将无法再查看本空间的决策。`}
-        </p>
-      </Modal>
+      />
     </div>
   );
 }

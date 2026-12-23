@@ -21,15 +21,24 @@ export function ReadOnlyView({ kind, draft }: { kind: Kind; draft: Draft }) {
         </div>
         <div className="tl-divider" />
         <div className="tl-list">
-          {draft.bill.expenses.map((e) => (
-            <div className="tl-row" key={e.id}>
-              <span className="grow">{e.label || '未命名支出'}</span>
-              <span className="tl-balance__meta">
-                {draft.bill.members.find((m) => m.id === e.payer)?.name || '—'} 付 ·{' '}
-                {fmtCents(centsOf(e.amountYuan))}
-              </span>
-            </div>
-          ))}
+          {draft.bill.expenses.map((e) => {
+            const payer = draft.bill.members.find((m) => m.id === e.payer)?.name || '—';
+            const participants = e.participants
+              .map((id) => draft.bill.members.find((m) => m.id === id)?.name)
+              .filter(Boolean)
+              .join('、');
+            return (
+              <div className="tl-row" key={e.id}>
+                <span className="grow">
+                  <span className="tl-row__primary">{e.label || '未命名支出'}</span>
+                  <span className="tl-balance__meta">参与：{participants || '—'}</span>
+                </span>
+                <span className="tl-balance__meta">
+                  {payer} 付 · {fmtCents(centsOf(e.amountYuan))}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     );
