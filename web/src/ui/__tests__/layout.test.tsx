@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Tabs } from '../layout';
+import { Alert, Badge, Tabs } from '../layout';
 
 const items = [
   { value: 'a', label: '待办' },
@@ -73,5 +73,32 @@ describe('Tabs 键盘导航', () => {
     fireEvent.keyDown(tabs[0], { key: 'ArrowLeft' });
     expect(onChange).toHaveBeenLastCalledWith('c');
     expect(document.activeElement).toBe(tabs[2]);
+  });
+});
+
+describe('Badge dot 与 Tabs variant、Alert', () => {
+  it('Badge dot 渲染装饰圆点', () => {
+    const { container } = render(
+      <Badge tone="jade" dot>
+        进行中
+      </Badge>
+    );
+    expect(container.querySelector('.dg-badge__dot')).not.toBeNull();
+    expect(container.querySelector('.dg-badge--jade')).not.toBeNull();
+  });
+
+  it('Tabs variant=segment 保留 tab 语义并切换容器类', () => {
+    const { container } = render(
+      <Tabs value="a" items={items} onChange={vi.fn()} ariaLabel="分段标签" variant="segment" />
+    );
+    expect(container.querySelector('.dg-tabs--segment')).not.toBeNull();
+    expect(screen.getByRole('tablist', { name: '分段标签' })).toBeInTheDocument();
+  });
+
+  it('Alert 按 tone 选择状态角色', () => {
+    const { rerender } = render(<Alert tone="danger">错误详情</Alert>);
+    expect(screen.getByRole('alert')).toHaveTextContent('错误详情');
+    rerender(<Alert tone="success">成功详情</Alert>);
+    expect(screen.getByRole('status')).toHaveTextContent('成功详情');
   });
 });

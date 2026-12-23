@@ -48,7 +48,12 @@ export function BarList({
               {valueText}
             </div>
             <div className="dg-bar__track">
-              <div className="dg-bar__fill" style={{ width: `${Math.max(1.5, Math.min(100, share))}%` }} />
+              <div
+                className="dg-bar__fill"
+                style={{
+                  width: `${it.value > 0 ? Math.max(2, Math.min(100, share)) : 0}%`
+                }}
+              />
             </div>
           </div>
         );
@@ -132,7 +137,7 @@ export function PairwiseMatrix({
 export function ColumnChart({
   data,
   height = 120,
-  tone = 'var(--ink)',
+  tone = 'var(--brand)',
   labels = true
 }: {
   data: { label: string; value: number }[];
@@ -141,19 +146,38 @@ export function ColumnChart({
   labels?: boolean;
 }) {
   const max = Math.max(1, ...data.map((d) => d.value));
-  const step = Math.max(1, Math.ceil(data.length / 7));
+  const step = Math.max(1, Math.ceil(data.length / 5));
   const cols = `repeat(${Math.max(1, data.length)}, minmax(0, 1fr))`;
+  const shown = new Set<number>();
+  data.forEach((_, i) => {
+    if (i % step === 0) shown.add(i);
+  });
+  const lastIdx = data.length - 1;
+  const lastTick = [...shown].pop() ?? -1;
+  if (lastIdx >= 0 && lastIdx - lastTick >= 2) shown.add(lastIdx);
   return (
     <div role="img" aria-label={`数值分布柱状图：${data.map((d) => `${d.label} ${d.value}`).join('，')}`}>
-      <div style={{ display: 'grid', gridTemplateColumns: cols, alignItems: 'end', gap: 6, height }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: cols,
+          alignItems: 'end',
+          gap: 6,
+          height,
+          paddingTop: 8,
+          borderBottom: '1px solid var(--line-2)',
+          backgroundImage: 'linear-gradient(to bottom, var(--line) 1px, transparent 1px)',
+          backgroundSize: '100% 33.333%'
+        }}
+      >
         {data.map((d, i) => (
           <div
             key={`${d.label}-${i}`}
             title={`${d.label}：${d.value}`}
             style={{
-              height: `${Math.max(3, (d.value / max) * 100)}%`,
-              background: d.value ? tone : 'var(--paper-3)',
-              borderRadius: '4px 4px 2px 2px',
+              height: `${d.value > 0 ? Math.max(4, (d.value / max) * 100) : 0}%`,
+              background: d.value ? tone : 'transparent',
+              borderRadius: '3px 3px 0 0',
               transition: 'height var(--dur) var(--ease)'
             }}
           />
@@ -161,22 +185,22 @@ export function ColumnChart({
       </div>
       {labels ? (
         <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 6, marginTop: 6 }}>
-          {data.map((d, i) =>
-            i % step === 0 || i === data.length - 1 ? (
-              <div
-                key={`${d.label}-${i}`}
-                className="t-xs muted"
-                style={{
-                  gridColumn: `${i + 1} / span ${i === data.length - 1 ? 1 : Math.min(step, data.length - i)}`,
-                  fontSize: 10,
-                  whiteSpace: 'nowrap',
-                  overflow: 'visible'
-                }}
-              >
-                {d.label}
-              </div>
-            ) : null
-          )}
+          {data.map((d, i) => (
+            <div
+              key={`${d.label}-${i}`}
+              className="muted"
+              title={d.label}
+              style={{
+                fontSize: 11,
+                lineHeight: 1.3,
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+                overflow: 'visible'
+              }}
+            >
+              {shown.has(i) ? d.label : ''}
+            </div>
+          ))}
         </div>
       ) : null}
     </div>
@@ -209,7 +233,7 @@ export function ScoreRing({
         role="img"
         aria-label={`${label || '评分'} ${Math.round(v)}`}
       >
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--paper-3)" strokeWidth="8" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth="6.5" />
         <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
           <circle
             cx={size / 2}
@@ -217,7 +241,7 @@ export function ScoreRing({
             r={r}
             fill="none"
             stroke={tone}
-            strokeWidth="8"
+            strokeWidth="6.5"
             strokeLinecap="round"
             strokeDasharray={`${(v / 100) * c} ${c}`}
           />
@@ -227,7 +251,7 @@ export function ScoreRing({
         style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}
       >
         <div>
-          <div className="num" style={{ fontSize: size * 0.26, fontWeight: 800, lineHeight: 1 }}>
+          <div className="num" style={{ fontSize: size * 0.27, fontWeight: 700, lineHeight: 1.1 }}>
             {Math.round(v)}
           </div>
           {sub ? <div className="t-xs muted">{sub}</div> : null}

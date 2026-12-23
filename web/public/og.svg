@@ -1,77 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="定了 Dingle">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="定了 Dingle — 群体决策与公平分配引擎">
   <defs>
-    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="1.5" cy="1.5" r="1.5" fill="#191411" opacity="0.07" />
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.4" fill="#191411" opacity="0.06"/>
     </pattern>
-    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#c8341f" stop-opacity="0.06" />
-      <stop offset="1" stop-color="#c8341f" stop-opacity="0" />
-    </linearGradient>
+    <filter id="cardShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="20" flood-color="#191411" flood-opacity="0.09"/>
+    </filter>
   </defs>
 
-  <rect width="1200" height="630" fill="#faf7f2" />
-  <rect width="1200" height="630" fill="url(#dots)" />
-  <circle cx="1060" cy="80" r="300" fill="url(#fade)" />
+  <rect width="1200" height="630" fill="#F7F5F0"/>
+  <rect width="1200" height="630" fill="url(#dots)"/>
 
-  <!-- 左：品牌 -->
-  <g transform="translate(80, 96)">
-    <rect width="56" height="56" rx="14" fill="#c8341f" />
-    <path d="M15 29 L24.5 38.5 L42 19.5" fill="none" stroke="#fffaf4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
-    <text x="76" y="38" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="22" font-weight="700" fill="#7b7067" letter-spacing="6">DINGLE</text>
-
-    <text x="0" y="164" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="92" font-weight="800" fill="#191411" letter-spacing="-4">定了</text>
-    <text x="0" y="238" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="38" font-weight="700" fill="#3b332c" letter-spacing="-1">一群人，三分钟</text>
-    <text x="0" y="290" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="38" font-weight="700" fill="#c8341f" letter-spacing="-1">一个都服气的决定</text>
-
-    <g transform="translate(0, 344)" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="19" font-weight="600">
-      <rect width="176" height="44" rx="22" fill="#ffffff" stroke="#d5c9b8" />
-      <text x="88" y="28" fill="#3b332c" text-anchor="middle">排序投票 Schulze</text>
-      <rect x="190" width="150" height="44" rx="22" fill="#ffffff" stroke="#d5c9b8" />
-      <text x="265" y="28" fill="#3b332c" text-anchor="middle">AA 最少转账</text>
-      <rect x="354" width="140" height="44" rx="22" fill="#ffffff" stroke="#d5c9b8" />
-      <text x="424" y="28" fill="#3b332c" text-anchor="middle">约束排班</text>
-      <rect y="60" width="210" height="44" rx="22" fill="#ffffff" stroke="#d5c9b8" />
-      <text x="105" y="88" fill="#3b332c" text-anchor="middle">免注册参与</text>
-      <rect x="224" y="60" width="200" height="44" rx="22" fill="#ffffff" stroke="#d5c9b8" />
-      <text x="324" y="88" fill="#3b332c" text-anchor="middle">结果可独立复核</text>
-    </g>
+  <!-- 左侧：品牌标识 + 标题 -->
+  <g transform="translate(88, 150) scale(3.3)">
+    <path d="M8 1 H24 A7 7 0 0 1 31 8 V24 A7 7 0 0 1 24 31 H8 A7 7 0 0 1 1 24 V8 A7 7 0 0 1 8 1 Z" fill="#C2321E"/>
+    <path d="M6.71 7.59 L5.09 10.81 L11.83 14.20 L5.90 14.20 L5.90 17.80 L11.83 17.80 L5.09 21.19 L6.71 24.41 L19.83 17.80 L26.90 17.80 L26.90 14.20 L19.83 14.20 L6.71 7.59 Z" fill="#FAF7F2"/>
   </g>
 
-  <!-- 右：结果卡 -->
-  <g transform="translate(680, 92)">
-    <rect width="440" height="446" rx="28" fill="#ffffff" stroke="#e7dfd3" />
-    <text x="32" y="56" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="15" font-weight="700" fill="#7b7067" letter-spacing="3">实时结果</text>
-    <text x="32" y="96" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="26" font-weight="800" fill="#191411">周五晚上吃什么</text>
+  <text x="88" y="316" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="54" font-weight="900" letter-spacing="-0.5" fill="#191614">定了 Dingle</text>
+  <text x="88" y="372" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="23" font-weight="600" fill="#3B332C">群体决策与公平分配引擎</text>
+  <text x="88" y="418" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="17" font-weight="400" fill="#7B7067">投票、分摊与排班，收敛为可复核的确定结论</text>
 
-    <g font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">
-      <g transform="translate(32, 140)">
-        <text x="0" y="16" font-size="18" font-weight="700" fill="#191411">火锅</text>
-        <text x="376" y="16" font-size="18" font-weight="700" fill="#191411" text-anchor="end">58%</text>
-        <rect y="28" width="376" height="12" rx="6" fill="#f2ece2" />
-        <rect y="28" width="218" height="12" rx="6" fill="#c8341f" />
-      </g>
-      <g transform="translate(32, 210)">
-        <text x="0" y="16" font-size="18" font-weight="600" fill="#3b332c">烧烤</text>
-        <text x="376" y="16" font-size="18" font-weight="600" fill="#3b332c" text-anchor="end">24%</text>
-        <rect y="28" width="376" height="12" rx="6" fill="#f2ece2" />
-        <rect y="28" width="90" height="12" rx="6" fill="#c2b4a1" />
-      </g>
-      <g transform="translate(32, 280)">
-        <text x="0" y="16" font-size="18" font-weight="600" fill="#3b332c">日料</text>
-        <text x="376" y="16" font-size="18" font-weight="600" fill="#3b332c" text-anchor="end">12%</text>
-        <rect y="28" width="376" height="12" rx="6" fill="#f2ece2" />
-        <rect y="28" width="45" height="12" rx="6" fill="#c2b4a1" />
-      </g>
-      <g transform="translate(32, 350)">
-        <text x="0" y="16" font-size="18" font-weight="600" fill="#3b332c">川菜小馆</text>
-        <text x="376" y="16" font-size="18" font-weight="600" fill="#3b332c" text-anchor="end">6%</text>
-        <rect y="28" width="376" height="12" rx="6" fill="#f2ece2" />
-        <rect y="28" width="23" height="12" rx="6" fill="#c2b4a1" />
-      </g>
-    </g>
+  <!-- 右侧：收敛结果卡片 -->
+  <g filter="url(#cardShadow)">
+    <rect x="696" y="118" width="416" height="394" rx="12" fill="#FFFFFF" stroke="#E6E0D4"/>
+  </g>
 
-    <rect x="32" y="404" width="376" height="1" fill="#e7dfd3" />
-    <text x="32" y="430" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="14" font-weight="600" fill="#7b7067">6 人参与 · 无循环偏好 · 哈希可复核</text>
-    <circle cx="392" cy="424" r="6" fill="#0f6b57" />
+  <g transform="translate(724, 156)">
+    <rect x="0" y="-10" width="10" height="10" rx="3" fill="#C2321E"/>
+    <text x="22" y="0" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="17" font-weight="700" fill="#191614">本次结论</text>
+    <circle cx="348" cy="-5" r="6" fill="#0F6B57"/>
+    <text x="332" y="0" text-anchor="end" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" font-weight="600" fill="#0F6B57">6 人参与</text>
+  </g>
+
+  <!-- 领先项 -->
+  <g transform="translate(724, 212)">
+    <text x="0" y="0" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" font-weight="600" fill="#191614">A 方案</text>
+    <text x="360" y="0" text-anchor="end" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" font-weight="700" fill="#C2321E">62%</text>
+    <rect y="25" width="360" height="6" rx="2" fill="#F2ECE2"/>
+    <rect y="25" width="223" height="6" rx="2" fill="#C2321E"/>
+  </g>
+
+  <!-- 其余项 -->
+  <g transform="translate(724, 272)">
+    <text x="0" y="0" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" font-weight="600" fill="#3B332C">B 方案</text>
+    <text x="360" y="0" text-anchor="end" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" font-weight="600" fill="#7B7067">24%</text>
+    <rect y="25" width="360" height="6" rx="2" fill="#F2ECE2"/>
+    <rect y="25" width="86" height="6" rx="2" fill="#C9BFAF"/>
+  </g>
+
+  <g transform="translate(724, 332)">
+    <text x="0" y="0" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" font-weight="600" fill="#3B332C">C 方案</text>
+    <text x="360" y="0" text-anchor="end" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" font-weight="600" fill="#7B7067">14%</text>
+    <rect y="25" width="360" height="6" rx="2" fill="#F2ECE2"/>
+    <rect y="25" width="50" height="6" rx="2" fill="#C9BFAF"/>
+  </g>
+
+  <line x1="724" y1="396" x2="1084" y2="396" stroke="#EDE6D9"/>
+  <g transform="translate(724, 432)">
+    <circle cx="6" cy="-5" r="5" fill="#0F6B57"/>
+    <text x="22" y="0" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" font-weight="500" fill="#7B7067">无循环偏好 · 结果哈希可复核</text>
   </g>
 </svg>

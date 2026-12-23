@@ -27,7 +27,7 @@ export function applyTheme(mode: ThemeMode = getThemeMode()) {
   const root = document.documentElement;
   root.dataset.theme = dark ? 'dark' : 'light';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#141110' : '#faf7f2');
+  if (meta) meta.setAttribute('content', dark ? '#131110' : '#F7F5F0');
 }
 
 let systemMq: MediaQueryList | null = null;

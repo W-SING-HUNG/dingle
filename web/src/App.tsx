@@ -4,6 +4,7 @@ import { SessionProvider, useSession } from './lib/session';
 import { ToastHost } from './lib/toast';
 import { useTheme, THEME_LABEL } from './lib/theme';
 import { Icon } from './ui/Icon';
+import { BrandMark } from './ui/BrandMark';
 import { Avatar, Skeleton } from './ui/layout';
 import { useClickOutside, useOnline } from './lib/hooks';
 
@@ -121,11 +122,11 @@ function UserMenu() {
 
   if (!user) {
     return (
-      <div className="row row-2">
-        <Link href="/login" className="dg-navlink nowrap">
+      <div className="usermenu__auth nav-desktop">
+        <Link href="/login" className="dg-btn dg-btn--secondary dg-btn--sm nowrap">
           登录
         </Link>
-        <Link href="/register" className="dg-btn dg-btn--primary dg-btn--sm">
+        <Link href="/register" className="dg-btn dg-btn--primary dg-btn--sm nowrap">
           免费开始
         </Link>
       </div>
@@ -188,6 +189,7 @@ function UserMenu() {
 
 function TopBar() {
   const { pathname } = useLocation();
+  const { user, loading } = useSession();
   const [mobileOpen, setMobileOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -226,16 +228,17 @@ function TopBar() {
     <header className="dg-topbar">
       <div className="dg-topbar__inner">
         <Link href="/" className="dg-brandmark" aria-label="定了 Dingle 首页">
-          <span className="dg-brandmark__glyph">定</span>
-          <span>定了</span>
+          <BrandMark size={28} />
+          <span className="dg-brandmark__name">定了</span>
+          <span className="dg-brandmark__sub">DINGLE</span>
         </Link>
 
-        <nav className="dg-topbar__nav" aria-label="主导航">
+        <nav className="dg-topbar__nav nav-desktop" aria-label="主导航">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
-              className="dg-navlink nav-desktop"
+              className="dg-navlink"
               aria-current={pathname === n.href ? 'page' : undefined}
             >
               {n.label}
@@ -243,11 +246,21 @@ function TopBar() {
           ))}
         </nav>
 
-        <div className="row row-2">
+        <div className="dg-topbar__actions">
           <Link href="/new" className="dg-btn dg-btn--primary dg-btn--sm nav-desktop">
             <Icon name="plus" size={15} />
             发起决策
           </Link>
+          <a
+            href="https://github.com/W-SING-HUNG/dingle"
+            target="_blank"
+            rel="noreferrer"
+            className="dg-iconbtn nav-github"
+            aria-label="GitHub 仓库"
+            title="GitHub 仓库"
+          >
+            <Icon name="github" size={17} />
+          </a>
           <ThemeButton />
           <UserMenu />
           <button
@@ -267,14 +280,29 @@ function TopBar() {
         <div id="mobile-nav" ref={panelRef} className="mobile-nav nav-mobile">
           <div className="stack-1">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="dg-navlink">
+              <Link
+                key={n.href}
+                href={n.href}
+                className="dg-navlink"
+                aria-current={pathname === n.href ? 'page' : undefined}
+              >
                 {n.label}
               </Link>
             ))}
-            <Link href="/new" className="dg-btn dg-btn--primary dg-btn--sm mobile-nav__cta">
+            <Link href="/new" className="dg-btn dg-btn--primary mobile-nav__cta">
               <Icon name="plus" size={15} />
               发起决策
             </Link>
+            {!loading && !user ? (
+              <div className="mobile-nav__auth">
+                <Link href="/login" className="dg-btn dg-btn--secondary">
+                  登录
+                </Link>
+                <Link href="/register" className="dg-btn dg-btn--primary">
+                  免费开始
+                </Link>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -283,68 +311,86 @@ function TopBar() {
 }
 
 function Footer() {
+  const columns: { title: string; links: [string, string][] }[] = [
+    {
+      title: '产品',
+      links: [
+        ['发起决策', '/new'],
+        ['公平分配', '/split'],
+        ['排班', '/schedule'],
+        ['数据洞察', '/insights']
+      ]
+    },
+    {
+      title: '可信',
+      links: [
+        ['结果复核', '/verify'],
+        ['定价', '/pricing'],
+        ['GitHub 开源', 'https://github.com/W-SING-HUNG/dingle']
+      ]
+    },
+    {
+      title: '条款',
+      links: [
+        ['服务条款', '/terms'],
+        ['隐私政策', '/privacy'],
+        ['数据处理与 Cookie 说明', '/data-and-cookies']
+      ]
+    },
+    {
+      title: '开始',
+      links: [
+        ['注册', '/register'],
+        ['登录', '/login']
+      ]
+    }
+  ];
   return (
     <footer className="dg-footer">
       <div className="page">
-        <div className="row-between wrap row-top dg-footer__head">
-          <div className="stack-2 dg-footer__brand">
-            <div className="dg-brandmark dg-footer__brandmark">
-              <span className="dg-brandmark__glyph dg-footer__glyph">定</span>
-              定了 Dingle
+        <div className="dg-footer__grid">
+          <div className="dg-footer__brand">
+            <div className="dg-footer__brandmark">
+              <BrandMark size={26} />
+              <span>定了 Dingle</span>
             </div>
-            <p className="t-sm muted dg-footer__desc">
+            <p className="dg-footer__desc">
               群体决策与公平分配引擎：收敛群体偏好，形成可复核的决策结论、分摊方案与排班表。
             </p>
           </div>
-          <div className="row wrap dg-footer__cols">
-            {[
-              {
-                title: '产品',
-                links: [
-                  ['发起决策', '/new'],
-                  ['公平分配', '/split'],
-                  ['排班', '/schedule'],
-                  ['数据洞察', '/insights']
-                ]
-              },
-              {
-                title: '可信',
-                links: [
-                  ['结果复核', '/verify'],
-                  ['定价', '/pricing']
-                ]
-              },
-              {
-                title: '条款',
-                links: [
-                  ['服务条款', '/terms'],
-                  ['隐私政策', '/privacy'],
-                  ['数据处理与 Cookie 说明', '/data-and-cookies']
-                ]
-              },
-              {
-                title: '开始',
-                links: [
-                  ['注册', '/register'],
-                  ['登录', '/login']
-                ]
-              }
-            ].map((col) => (
-              <div key={col.title} className="stack-2 dg-footer__col">
-                <div className="eyebrow">{col.title}</div>
+          {columns.map((col) => (
+            <div key={col.title} className="dg-footer__col">
+              <div className="dg-footer__col-title">{col.title}</div>
+              <ul className="dg-footer__list">
                 {col.links.map(([label, href]) => (
-                  <Link key={href} href={href} className="t-sm muted dg-footer__link">
-                    {label}
-                  </Link>
+                  <li key={href}>
+                    {href.startsWith('http') ? (
+                      <a href={href} target="_blank" rel="noreferrer" className="dg-footer__link">
+                        {label}
+                      </a>
+                    ) : (
+                      <Link href={href} className="dg-footer__link">
+                        {label}
+                      </Link>
+                    )}
+                  </li>
                 ))}
-              </div>
-            ))}
-          </div>
+              </ul>
+            </div>
+          ))}
         </div>
         <div className="hairline dg-footer__divider" />
-        <div className="row-between wrap t-xs muted">
-          <span>© {new Date().getFullYear()} 定了 Dingle · 数据存储于本机 SQLite 实例</span>
-          <span>决策算法：Schulze / Copeland / 最大余数法 / 约束求解</span>
+        <div className="dg-footer__bottom">
+          <div className="dg-footer__meta">
+            <span>© {new Date().getFullYear()} 定了 Dingle</span>
+            <span>MIT License</span>
+          </div>
+          <div className="dg-footer__meta">
+            <span>决策算法：Schulze / Copeland / 最大余数法 / 约束求解</span>
+            <a href="https://github.com/W-SING-HUNG/dingle" target="_blank" rel="noreferrer">
+              GitHub 仓库
+            </a>
+          </div>
         </div>
       </div>
     </footer>

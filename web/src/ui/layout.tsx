@@ -61,12 +61,14 @@ export function Badge({
   tone = 'default',
   size,
   icon,
+  dot = false,
   className = ''
 }: {
   children: ReactNode;
   tone?: 'default' | 'brand' | 'jade' | 'gold' | 'ink' | 'outline';
   size?: 'lg';
   icon?: IconName;
+  dot?: boolean;
   className?: string;
 }) {
   const cls = [
@@ -79,9 +81,42 @@ export function Badge({
     .join(' ');
   return (
     <span className={cls}>
+      {dot ? <span className="dg-badge__dot" aria-hidden="true" /> : null}
       {icon ? <Icon name={icon} size={12} /> : null}
       {children}
     </span>
+  );
+}
+
+export function Alert({
+  tone = 'info',
+  title,
+  children,
+  action,
+  className = ''
+}: {
+  tone?: 'info' | 'success' | 'warning' | 'danger';
+  title?: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
+  const icon: IconName =
+    tone === 'success' ? 'check-circle' : tone === 'warning' || tone === 'danger' ? 'alert' : 'info';
+  return (
+    <div
+      className={`dg-alert dg-alert--${tone} ${className}`.trim()}
+      role={tone === 'danger' ? 'alert' : 'status'}
+    >
+      <span className="dg-alert__icon" aria-hidden="true">
+        <Icon name={icon} size={16} />
+      </span>
+      <div className="dg-alert__body">
+        {title ? <div className="dg-alert__title">{title}</div> : null}
+        {children ? <div className="dg-alert__desc">{children}</div> : null}
+      </div>
+      {action ? <div className="dg-alert__action">{action}</div> : null}
+    </div>
   );
 }
 
@@ -106,6 +141,7 @@ export function Avatar({
       className={cls}
       style={{ background: avatarColor(avatar || name) }}
       title={title || name || undefined}
+      role="img"
       aria-label={name || '匿名'}
     >
       {initials(name)}
@@ -141,7 +177,8 @@ export function Tabs<T extends string>({
   items,
   onChange,
   ariaLabel,
-  panels
+  panels,
+  variant = 'line'
 }: {
   value: T;
   items: { value: T; label: ReactNode; count?: number }[];
@@ -149,6 +186,8 @@ export function Tabs<T extends string>({
   ariaLabel?: string;
   /** 各选项对应的面板内容；传入后由组件渲染 role="tabpanel" 并与标签互相关联 */
   panels?: Record<T, ReactNode>;
+  /** line 为底部指示条式（默认）；segment 为分段按钮组式 */
+  variant?: 'line' | 'segment';
 }) {
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const baseId = useId();
@@ -173,7 +212,11 @@ export function Tabs<T extends string>({
 
   return (
     <div>
-      <div className="dg-tabs" role="tablist" aria-label={ariaLabel}>
+      <div
+        className={variant === 'segment' ? 'dg-tabs dg-tabs--segment' : 'dg-tabs'}
+        role="tablist"
+        aria-label={ariaLabel}
+      >
         {items.map((it, i) => {
           const tabId = `${baseId}-tab-${i}`;
           const panelId = `${baseId}-panel-${i}`;
@@ -261,7 +304,7 @@ export function EmptyState({
   return (
     <div className="dg-empty">
       <div className="dg-empty__art">
-        <Icon name={icon} size={30} strokeWidth={1.4} />
+        <Icon name={icon} size={25} strokeWidth={1.6} />
       </div>
       <div className="dg-empty__title">{title}</div>
       {desc ? <div className="dg-empty__desc">{desc}</div> : null}
@@ -282,18 +325,23 @@ export function ErrorPanel({
   action?: ReactNode;
 }) {
   return (
-    <Panel>
-      <div className="stack-2">
+    <div className="dg-error">
+      <span className="dg-error__icon" aria-hidden="true">
+        <Icon name="alert" size={18} />
+      </span>
+      <div className="stack-2 grow">
         <strong>{title}</strong>
-        {desc ? <span className="t-sm muted">{desc}</span> : null}
+        {desc ? <span className="t-sm ink2">{desc}</span> : null}
         {action ??
           (onRetry ? (
-            <Button size="sm" icon="refresh" onClick={onRetry}>
-              重试
-            </Button>
+            <div>
+              <Button size="sm" variant="secondary" icon="refresh" onClick={onRetry}>
+                重试
+              </Button>
+            </div>
           ) : null)}
       </div>
-    </Panel>
+    </div>
   );
 }
 

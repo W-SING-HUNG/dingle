@@ -56,7 +56,10 @@ export type IconName =
   | 'scale'
   | 'swap'
   | 'target'
-  | 'inbox';
+  | 'inbox'
+  | 'github'
+  | 'filter'
+  | 'grip';
 
 const P: Record<IconName, ReactElement> = {
   check: <path d="M20 6 9 17l-5-5" />,
@@ -304,13 +307,27 @@ const P: Record<IconName, ReactElement> = {
       <path d="M3.6 13.4h4l1.4 2.8h6l1.4-2.8h4" />
       <path d="M3.6 13.4 6.4 4.2h11.2l2.8 9.2v5.2a2.2 2.2 0 0 1-2.2 2.2H5.8a2.2 2.2 0 0 1-2.2-2.2v-5.2Z" />
     </>
+  ),
+  github: (
+    <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.7 2.3 5.6 2.6 5.6 2.6a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4.2 9c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
+  ),
+  filter: <path d="M4 5.5h16l-6.5 7.6v4.4l-3 1.5v-5.9L4 5.5Z" />,
+  grip: (
+    <>
+      <circle cx="9" cy="7" r="1.1" strokeWidth="2.4" />
+      <circle cx="15" cy="7" r="1.1" strokeWidth="2.4" />
+      <circle cx="9" cy="12" r="1.1" strokeWidth="2.4" />
+      <circle cx="15" cy="12" r="1.1" strokeWidth="2.4" />
+      <circle cx="9" cy="17" r="1.1" strokeWidth="2.4" />
+      <circle cx="15" cy="17" r="1.1" strokeWidth="2.4" />
+    </>
   )
 };
 
 export function Icon({
   name,
   size = 20,
-  strokeWidth = 1.6,
+  strokeWidth = 1.75,
   className,
   style,
   filled = false,

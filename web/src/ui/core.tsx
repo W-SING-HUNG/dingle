@@ -307,6 +307,7 @@ export function RadioCard({
       tabIndex={tabIndex}
       onKeyDown={onKeyDown}
     >
+      <span className="dg-radiocard__mark" aria-hidden="true" />
       {icon ? (
         <span className="dg-radiocard__icon">
           <Icon name={icon} size={18} />
@@ -344,7 +345,13 @@ export function Chip({
     );
   }
   return (
-    <button type="button" className="dg-chip" data-active={active ? 'true' : 'false'} onClick={onClick}>
+    <button
+      type="button"
+      className="dg-chip"
+      data-active={active ? 'true' : 'false'}
+      aria-pressed={Boolean(active)}
+      onClick={onClick}
+    >
       {icon ? <Icon name={icon} size={14} /> : null}
       {children}
     </button>
@@ -523,13 +530,15 @@ export function Modal({
         aria-label={title ? undefined : '对话框'}
         tabIndex={-1}
       >
-        <IconButton name="x" label="关闭" className="dg-modal__close" onClick={onClose} />
-        {title ? (
-          <h4 id={titleId} className="dg-modal__title">
-            {title}
-          </h4>
-        ) : null}
-        {desc ? <p className="dg-modal__desc">{desc}</p> : null}
+        <div className="dg-modal__header">
+          <IconButton name="x" label="关闭" className="dg-modal__close" onClick={onClose} />
+          {title ? (
+            <h4 id={titleId} className="dg-modal__title">
+              {title}
+            </h4>
+          ) : null}
+          {desc ? <p className="dg-modal__desc">{desc}</p> : null}
+        </div>
         <div className="dg-modal__body">{children}</div>
         {footer ? <div className="dg-modal__footer">{footer}</div> : null}
       </div>

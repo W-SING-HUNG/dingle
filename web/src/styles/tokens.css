@@ -5,62 +5,67 @@
 
 :root {
   /* ---- 色彩：纸与墨 ---- */
-  --paper: #faf7f2;
-  --paper-2: #f2ece2;
-  --paper-3: #eae2d5;
+  --paper: #f7f5f0;
+  --paper-2: #efebe3;
+  --paper-3: #e6e0d4;
   --surface: #ffffff;
-  --surface-2: #fdfbf7;
+  --surface-2: #fbfaf7;
 
-  --ink: #191411;
-  --ink-2: #3b332c;
-  --ink-3: #5a5049;
-  --muted: #6b6159;
-  --muted-2: #685e56;
+  --ink: #191614;
+  --ink-2: #36312b;
+  --ink-3: #57514a;
+  --muted: #6b635a;
+  --muted-2: #655d54;
 
   /* 不随暗色主题翻转的墨 / 纸：墨底纸字表面（墨色卡、结果横幅等）专用 */
-  --ink-fixed: #191411;
-  --on-ink: #faf7f2;
+  --ink-fixed: #171513;
+  --on-ink: #f7f5f0;
 
-  --line: #e7dfd3;
-  --line-2: #d5c9b8;
-  --line-strong: #c2b4a1;
+  --line: #e6e0d4;
+  --line-2: #d5ccbd;
+  --line-strong: #b8ac9a;
   /* 交互控件边框：对相邻表面 ≥3:1（WCAG 1.4.11）；卡片装饰细线仍用 --line 系列 */
-  --control-border: #8f7f6b;
+  --control-border: #7f7363;
 
   /* 轨道 / 进度填充：跨页统一口径 */
-  --track: #e8dfd2;
-  --track-fill: #3b332c;
-  --ring: color-mix(in srgb, var(--brand) 26%, transparent);
+  --track: #ece7dd;
+  --track-fill: #3a342d;
+  --ring: color-mix(in srgb, var(--brand) 24%, transparent);
 
   /* ---- 色彩：朱红（决定性动作） ---- */
-  --brand: #c8341f;
-  --brand-600: #a82915;
-  --brand-700: #8a2010;
-  --brand-100: #f7dcd6;
-  --brand-50: #fbece9;
+  --brand: #c2321e;
+  --brand-600: #a62615;
+  --brand-700: #8a1f10;
+  --brand-100: #f6dcd4;
+  --brand-50: #fbefea;
   --brand-contrast: #ffffff;
 
+  /* 实心主按钮独立令牌：暗色下保持深朱底白字，避免亮红底白字对比不足 */
+  --btn-primary-bg: #c2321e;
+  --btn-primary-fg: #ffffff;
+  --btn-primary-hover: #a62615;
+
   /* ---- 色彩：玉绿（正向结果） ---- */
-  --jade: #0f6b57;
-  --jade-600: #0b5646;
-  --jade-100: #d6e8e1;
-  --jade-50: #e9f2ee;
+  --jade: #0d6b58;
+  --jade-600: #095444;
+  --jade-100: #cfe7de;
+  --jade-50: #e8f3ef;
   --jade-contrast: #ffffff;
 
   /* ---- 色彩：黄铜（提醒/次级标记） ---- */
-  --gold: #8a5f16;
-  --gold-100: #f0e2c6;
-  --gold-50: #f8f1e2;
+  --gold: #8a5300;
+  --gold-100: #f3e2c2;
+  --gold-50: #fcf3e0;
 
   /* ---- 语义色 ---- */
   --ok: var(--jade);
-  --warn: #8a5a00;
-  --warn-bg: #fbf0d8;
-  --danger: #b3261e;
-  --danger-bg: #fbe6e4;
+  --warn: #8a5300;
+  --warn-bg: #fcf3e0;
+  --danger: #b42318;
+  --danger-bg: #fef2f0;
   --danger-contrast: #ffffff;
-  --info: #1f4f8a;
-  --info-bg: #e6eef8;
+  --info: #244a7c;
+  --info-bg: #ecf2fa;
 
   /* 实心彩色底上的头像首字 / 开关圆点前景 */
   --av-fg: #ffffff;
@@ -74,28 +79,28 @@
   --font-mono:
     ui-monospace, SFMono-Regular, 'SF Mono', 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
 
-  /* ---- 字号（可流式缩放） ---- */
+  /* ---- 字号 ---- */
   --t-2xs: 11px;
   --t-xs: 12px;
   --t-sm: 13px;
-  --t-base: 15px;
+  --t-base: 14px;
   --t-md: 16px;
   --t-lg: 18px;
-  --t-xl: 22px;
-  --t-2xl: 28px;
-  --t-3xl: 36px;
-  --t-4xl: clamp(38px, 5.2vw, 56px);
-  --t-5xl: clamp(44px, 7vw, 76px);
+  --t-xl: 21px;
+  --t-2xl: 26px;
+  --t-3xl: 32px;
+  --t-4xl: clamp(34px, 4.4vw, 50px);
+  --t-5xl: clamp(40px, 5.8vw, 66px);
 
   /* ---- 行高 ---- */
-  --lh-tight: 1.14;
-  --lh-snug: 1.3;
+  --lh-tight: 1.16;
+  --lh-snug: 1.35;
   --lh-normal: 1.55;
-  --lh-relaxed: 1.75;
+  --lh-relaxed: 1.7;
 
   /* ---- 字距 ---- */
-  --ls-tight: -0.022em;
-  --ls-tighter: -0.034em;
+  --ls-tight: -0.02em;
+  --ls-tighter: -0.03em;
   --ls-wide: 0.08em;
 
   /* ---- 间距（4 基准） ---- */
@@ -112,20 +117,20 @@
   --s-11: 88px;
   --s-12: 120px;
 
-  /* ---- 圆角 ---- */
-  --r-xs: 6px;
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 18px;
-  --r-xl: 24px;
-  --r-2xl: 32px;
+  /* ---- 圆角（禁用跑道胶囊，仅头像与状态圆点使用圆形） ---- */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 14px;
+  --r-2xl: 18px;
   --r-full: 999px;
 
-  /* ---- 阴影（暖色，低对比） ---- */
-  --sh-1: 0 1px 2px rgba(58, 44, 30, 0.05), 0 1px 1px rgba(58, 44, 30, 0.04);
-  --sh-2: 0 2px 6px rgba(58, 44, 30, 0.07), 0 1px 2px rgba(58, 44, 30, 0.05);
-  --sh-3: 0 8px 24px -6px rgba(58, 44, 30, 0.16), 0 2px 6px rgba(58, 44, 30, 0.06);
-  --sh-4: 0 24px 60px -20px rgba(45, 33, 22, 0.28), 0 8px 20px -12px rgba(45, 33, 22, 0.14);
+  /* ---- 阴影（干净克制的暖灰中性阴影） ---- */
+  --sh-1: 0 1px 2px rgba(25, 22, 20, 0.05);
+  --sh-2: 0 2px 8px rgba(25, 22, 20, 0.06), 0 1px 2px rgba(25, 22, 20, 0.04);
+  --sh-3: 0 12px 32px -12px rgba(25, 22, 20, 0.16), 0 2px 6px rgba(25, 22, 20, 0.05);
+  --sh-4: 0 24px 64px -16px rgba(25, 22, 20, 0.24), 0 4px 12px rgba(25, 22, 20, 0.06);
   --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.6);
 
   /* ---- 边框 ---- */
@@ -157,59 +162,63 @@
 
 /* ============================ 暗色 ============================ */
 :root[data-theme='dark'] {
-  --paper: #141110;
-  --paper-2: #1c1816;
-  --paper-3: #26211d;
-  --surface: #201b18;
-  --surface-2: #262019;
+  --paper: #131110;
+  --paper-2: #1a1715;
+  --paper-3: #24201c;
+  --surface: #1c1917;
+  --surface-2: #23201c;
 
-  --ink: #f6efe6;
-  --ink-2: #e6dccf;
-  --ink-3: #cdc1b4;
-  --muted: #b5a99b;
-  --muted-2: #a89c8f;
+  --ink: #f5efe7;
+  --ink-2: #e4dbd0;
+  --ink-3: #c9bfb3;
+  --muted: #ada295;
+  --muted-2: #a2978a;
 
-  --line: #342d27;
-  --line-2: #443a31;
-  --line-strong: #5a4c40;
-  --control-border: #857463;
+  --line: #2a2520;
+  --line-2: #3a332b;
+  --line-strong: #554a3e;
+  --control-border: #8d7e6d;
 
-  --track: #3a322b;
-  --track-fill: #e6dccf;
+  --track: #2e2822;
+  --track-fill: #d8cfc3;
 
-  --brand: #ff8a75;
-  --brand-600: #ffa391;
-  --brand-700: #c8341f;
-  --brand-100: #4a2019;
-  --brand-50: #33201b;
+  --brand: #f06a56;
+  --brand-600: #ff8573;
+  --brand-700: #c2321e;
+  --brand-100: #42231e;
+  --brand-50: #2b1a17;
   --brand-contrast: #1a0d0a;
 
-  --jade: #4fb99b;
+  --btn-primary-bg: #c2321e;
+  --btn-primary-fg: #ffffff;
+  --btn-primary-hover: #d43c27;
+
+  --jade: #52bda2;
   --jade-600: #6ac9ad;
-  --jade-100: #1e3d34;
-  --jade-50: #172b25;
+  --jade-100: #1e3d33;
+  --jade-50: #172a24;
   --jade-contrast: #0c211b;
 
-  --gold: #d9a44a;
+  --gold: #e0b055;
   --gold-100: #3d3018;
   --gold-50: #2a2214;
 
   --warn: #e0b055;
-  --warn-bg: #33280f;
+  --warn-bg: #2e2412;
   --danger: #ff7b72;
   --danger-bg: #3a1a17;
-  --danger-contrast: #1a0d0a;
-  --info: #8fb6ea;
-  --info-bg: #16233a;
+  --danger-contrast: #260b08;
+  --info: #9cc0f2;
+  --info-bg: #17243a;
 
   --av-fg: #ffffff;
   --knob: #ffffff;
 
-  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --sh-2: 0 2px 8px rgba(0, 0, 0, 0.45);
-  --sh-3: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
-  --sh-4: 0 28px 70px -24px rgba(0, 0, 0, 0.75);
-  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --sh-2: 0 2px 10px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --sh-3: 0 12px 32px -12px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --sh-4: 0 28px 70px -20px rgba(0, 0, 0, 0.78), 0 8px 24px rgba(0, 0, 0, 0.4);
+  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
   color-scheme: dark;
 }

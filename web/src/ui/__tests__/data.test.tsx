@@ -33,4 +33,18 @@ describe('BarList 排行与可访问名', () => {
     render(<BarList items={[{ label: '甲', value: 1 }]} />);
     expect(screen.getByRole('group', { name: '选项得票排行' })).toBeInTheDocument();
   });
+
+  it('0 值条形宽度严格为 0，正值最小宽度不小于 2%', () => {
+    const { container } = render(
+      <BarList
+        items={[
+          { label: '领先项', value: 10, lead: true },
+          { label: '零票项', value: 0 }
+        ]}
+      />
+    );
+    const fills = container.querySelectorAll<HTMLElement>('.dg-bar__fill');
+    expect(fills[0].style.width).toBe('100%');
+    expect(fills[1].style.width).toBe('0%');
+  });
 });
