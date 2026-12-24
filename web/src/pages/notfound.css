@@ -1,27 +1,30 @@
 .nf-wrap {
+  display: flex;
+  justify-content: center;
   padding-top: var(--s-10);
   padding-bottom: var(--s-11);
 }
 
-.nf-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
-  gap: var(--s-10);
-  align-items: center;
-  min-height: 52vh;
-}
-
-.nf-code::before {
-  content: '404';
+.nf-main {
+  max-width: 560px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
 }
 
 .nf-code {
+  font-family: var(--font-mono);
   font-size: clamp(72px, 14vw, 128px);
   font-weight: 800;
   letter-spacing: -0.05em;
   line-height: 0.9;
-  color: var(--paper-3);
-  margin-bottom: var(--s-3);
+  color: var(--brand);
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--r-lg);
+  padding: var(--s-4) var(--s-6);
 }
 
 .nf-title {
@@ -30,28 +33,33 @@
 }
 
 .nf-desc {
-  margin-top: var(--s-3);
   color: var(--muted);
   font-size: var(--t-md);
   max-width: 40ch;
   line-height: var(--lh-relaxed);
 }
 
-.nf-art {
-  max-width: 320px;
-  justify-self: end;
-  opacity: 0.9;
+.nf-actions {
+  margin-top: var(--s-3);
 }
 
-@media (max-width: 800px) {
-  .nf-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--s-6);
-  }
-  .nf-art {
-    justify-self: start;
-    max-width: 200px;
-    order: -1;
+.nf-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  margin-top: var(--s-4);
+  font-size: var(--t-sm);
+}
+
+.nf-links a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .nf-wrap {
+    padding-top: var(--s-7);
   }
   .nf-title {
     font-size: var(--t-2xl);

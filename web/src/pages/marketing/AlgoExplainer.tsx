@@ -1,10 +1,11 @@
 /**
  * 算法可信度区的可切换小演示：
- * 3 个选项、7 张排序票（按票数分组写死），纯前端计算。
+ * 3 个选项、7 张排序票（按票数分组写死），纯前端真实计算。
  * 切换「多数制 / 排序投票」看两种规则选出的胜者不同。
  */
 import { useMemo, useState } from 'react';
 import { Segmented } from '../../ui/core';
+import { PairwiseMatrix, Verdict } from '../../ui';
 import { Icon } from '../../ui/Icon';
 
 type Method = 'plurality' | 'ranking';
@@ -80,13 +81,13 @@ export function AlgoExplainer() {
 
   const note =
     method === 'plurality'
-      ? `多数制仅统计第一选择：${winner.label} 获得 ${calc.first[winnerIdx]} 张第一选择，即为胜者；将其排在最后的有 ${TOTAL - calc.first[winnerIdx]} 人。`
+      ? `多数制仅统计第一选择：${winner.label} 获得 ${calc.first[winnerIdx]} 张第一选择，即为胜者；将其排在最后的有 ${TOTAL - calc.first[winnerIdx]} 人。立场相近的两拨人互相分票时，少数偏爱的选项可能胜出。`
       : `两两对比里，${winner.label} 对 ${OPTIONS[firstOpp].label} ${calc.p[winnerIdx][firstOpp] ?? 0}:${calc.p[firstOpp][winnerIdx] ?? 0}、对 ${OPTIONS[secondOpp].label} ${calc.p[winnerIdx][secondOpp] ?? 0}:${calc.p[secondOpp][winnerIdx] ?? 0}，每场都赢，是 Condorcet 胜者；Schulze 沿最强路径排序，选出它。`;
 
   return (
     <div className="md-algo" aria-label="投票规则对比示意">
       <div className="row-between wrap row-2">
-        <div className="t-sm muted">7 张排序票（按偏好分组）</div>
+        <div className="t-sm muted">{TOTAL} 张排序票（按偏好分组）</div>
         <Segmented<Method>
           value={method}
           onChange={setMethod}
@@ -117,60 +118,17 @@ export function AlgoExplainer() {
         ))}
       </ul>
 
-      <div className="md-algo__result" role="status" aria-live="polite">
-        <div className="row row-2">
-          <Icon name="trophy" size={18} className="brand-text" />
-          <span className="t-xs muted">当前规则选出</span>
-        </div>
-        <div className="md-algo__winner">{winner.label}</div>
-        <p className="t-sm muted" style={{ lineHeight: 'var(--lh-normal)' }}>
-          {note}
-        </p>
-      </div>
+      <Verdict
+        tone={method === 'ranking' ? 'jade' : 'ink'}
+        label="当前规则选出"
+        sub={note}
+        right={<Icon name="trophy" size={22} />}
+      >
+        {winner.label}
+      </Verdict>
 
       {method === 'ranking' ? (
-        /* 横向滚动矩阵需键盘可达：容器本身只承担滚动焦点，不承担交互。 */
-        /* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */
-        <div className="md-algo__matrix" aria-label="两两对比矩阵" tabIndex={0}>
-          <table className="dg-matrix-table">
-            <caption className="sr-only">两两对比矩阵：单元格数字表示认为行选项优于列选项的人数</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="dg-matrix-table__corner">
-                  优于
-                </th>
-                {OPTIONS.map((o) => (
-                  <th scope="col" key={o.id}>
-                    {o.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {OPTIONS.map((row, i) => (
-                <tr key={row.id}>
-                  <th scope="row">{row.label}</th>
-                  {OPTIONS.map((col, j) => {
-                    if (i === j) {
-                      return (
-                        <td className="dg-matrix-table__self" key={col.id}>
-                          —
-                        </td>
-                      );
-                    }
-                    const a = calc.p[i][j];
-                    const b = calc.p[j][i];
-                    return (
-                      <td className="num" data-win={a > b ? 'true' : 'false'} key={col.id}>
-                        {a}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <PairwiseMatrix options={OPTIONS} matrix={calc.p} winnerId={winner.id} />
       ) : (
         <div className="md-algo__bars">
           {OPTIONS.map((o, i) => (

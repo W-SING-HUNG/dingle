@@ -6,7 +6,7 @@ import { useAction, useDocTitle } from '../lib/hooks';
 import { toast } from '../lib/toast';
 import { Button, Field, Input } from '../ui/core';
 import { Icon } from '../ui/Icon';
-import { Card } from '../ui/layout';
+import { AvatarGroup, BrandMark, Card } from '../ui';
 import './auth.css';
 
 /** next 只允许站内相对路径：必须以 / 开头，且不是 // 或 /\ 开头 */
@@ -17,6 +17,16 @@ function safeNext(raw?: string | null) {
   if (v.startsWith('//') || v.startsWith('/\\')) return null;
   return v;
 }
+
+const ASIDE_POINTS = [
+  {
+    icon: 'users' as const,
+    t: '空间与历史',
+    d: '空间内的决策、分配与排班记录集中留存，无需翻查聊天记录'
+  },
+  { icon: 'eye' as const, t: '参与进度', d: '查看参与率与待投票成员' },
+  { icon: 'shield' as const, t: '结果凭据', d: '导出带完整性哈希的 JSON 凭据，可独立重算复核' }
+];
 
 export default function Auth() {
   const { pathname, query } = useLocation();
@@ -99,7 +109,10 @@ export default function Auth() {
       <div className="auth-grid">
         <div className="auth-main">
           <div className="auth-head">
-            <div className="eyebrow">定了 Dingle</div>
+            <span className="auth-brand">
+              <BrandMark size={28} />
+              <span className="auth-brand__name">定了 Dingle</span>
+            </span>
             <h1 className="auth-title">{title}</h1>
             <p className="muted auth-sub">{sub}</p>
           </div>
@@ -123,6 +136,7 @@ export default function Auth() {
                 >
                   <Input
                     id="auth-name"
+                    className="auth-input"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="比如：阿航"
@@ -136,6 +150,7 @@ export default function Auth() {
               <Field label="邮箱" required error={fieldErrors.email} htmlFor="auth-email">
                 <Input
                   id="auth-email"
+                  className="auth-input"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -153,16 +168,16 @@ export default function Auth() {
                 htmlFor="auth-password"
                 hint={mode === 'register' ? '至少 8 位，可混合字母与数字' : undefined}
               >
-                <div style={{ position: 'relative' }}>
+                <div className="auth-pw">
                   <Input
                     id="auth-password"
+                    className="auth-input"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'register' ? '设置一个密码' : '输入密码'}
                     autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                     aria-invalid={Boolean(fieldErrors.password)}
-                    style={{ paddingRight: 44 }}
                   />
                   <button
                     type="button"
@@ -227,31 +242,32 @@ export default function Auth() {
           <div className="stack-5">
             <div>
               <div className="eyebrow">注册后可用功能</div>
-              <h2 style={{ fontSize: 'var(--t-xl)', marginTop: 8 }}>发起决策并管理空间</h2>
+              <h2 className="auth-aside__title">发起决策并管理空间</h2>
             </div>
             <ul className="auth-bullets">
-              {[
-                {
-                  icon: 'users' as const,
-                  t: '空间与历史',
-                  d: '空间内的决策、分配与排班记录集中留存，无需翻查聊天记录'
-                },
-                { icon: 'eye' as const, t: '参与进度', d: '查看参与率与待投票成员' },
-                { icon: 'shield' as const, t: '结果凭据', d: '导出带完整性哈希的 JSON 凭据，可独立重算复核' }
-              ].map((it) => (
+              {ASIDE_POINTS.map((it) => (
                 <li key={it.t}>
                   <span className="auth-bullet-icon">
                     <Icon name={it.icon} size={17} />
                   </span>
                   <span>
                     <strong>{it.t}</strong>
-                    <span className="t-sm muted" style={{ display: 'block', marginTop: 2 }}>
-                      {it.d}
-                    </span>
+                    <span className="t-sm muted auth-bullet-desc">{it.d}</span>
                   </span>
                 </li>
               ))}
             </ul>
+            <div className="auth-cred">
+              <div className="row row-2">
+                <BrandMark size={22} />
+                <strong>结果已生成 · 哈希可核对</strong>
+              </div>
+              <div className="t-xs muted auth-cred__mono">凭据可导出 · 选票与结果一致 · 6 人参与</div>
+              <AvatarGroup
+                people={[{ name: '小雅' }, { name: '阿航' }, { name: '小满' }, { name: '大文' }]}
+                max={4}
+              />
+            </div>
             <div className="auth-note">
               <Icon name="info" size={15} />
               <span>

@@ -69,10 +69,9 @@ export default function Insights() {
         <div className="page ins-hero__in">
           <div className="eyebrow">公开洞察</div>
           <h1 className="ins-title">群体决策的公开运行记录</h1>
-          <p className="ins-title__soft">仅展示匿名聚合数据与已公开的决策摘要。</p>
           <p className="ins-lede">
-            本页面仅展示<strong>聚合数字</strong>与<strong>已结束且由创建者设为公开</strong>的决策摘要，
-            不展示个人身份与单张选票内容，不形成用户画像；数字来自平台运行记录。
+            仅展示<strong>聚合数字</strong>与<strong>已结束且由创建者设为公开</strong>
+            的决策摘要，不包含个人身份与单张选票内容。
           </p>
           <div className="ins-hero__meta t-xs muted">
             {o ? (
@@ -159,7 +158,7 @@ export default function Insights() {
                 desc="发起决策并收集选票后，会按天展示选票数量。"
               />
             ) : (
-              <ColumnChart data={columns} height={132} tone="var(--brand)" />
+              <ColumnChart data={columns} height={300} tone="var(--brand)" />
             )}
           </Card>
 
@@ -303,6 +302,10 @@ export default function Insights() {
                     </span>
                     <span>{pct(it.participantCount ? (it.voted / it.participantCount) * 100 : 0)} 已投</span>
                   </div>
+                  <span className="ins-sc__more">
+                    查看结果
+                    <Icon name="arrow-right" size={14} />
+                  </span>
                 </Link>
               ))}
             </div>
