@@ -1,6 +1,6 @@
 # 部署手册（DEPLOY）
 
-> 产品：定了 Dingle —— 群体决策与公平分配引擎。版本 1.3.0（2026-12-20）。
+> 产品：定了 Dingle —— 群体决策与公平分配引擎。版本 1.4.0（2026-12-24）。
 > 形态：Node.js 22 原生后端（零第三方运行时依赖，`node:http` / `node:sqlite` / `node:crypto`）
 >
 > - React 19 / Vite 构建的静态前端 + SQLite 单文件库（WAL 模式）。单进程同时提供 API 与静态站点。
@@ -64,7 +64,7 @@ npm run server   # 后端 8787
 
 ```bash
 # 构建镜像
-docker build -t dingle:1.3.0 .
+docker build -t dingle:1.4.0 .
 
 # 启动：命名卷持久化 /app/data，端口 8787，开机自启
 docker run -d \
@@ -74,7 +74,7 @@ docker run -d \
   --restart unless-stopped \
   -e DINGLE_COOKIE_SECURE=1 \
   -e DINGLE_TRUST_PROXY=1 \
-  dingle:1.3.0
+  dingle:1.4.0
 
 # 查看日志 / 健康检查
 docker logs -f dingle
@@ -279,14 +279,14 @@ npm run verify
 ### 8.2 测试与覆盖率
 
 ```bash
-npm test                 # 后端测试：算法引擎 90 例 + API/集成 102 例
+npm test                 # 后端测试：算法引擎 90 例 + API/集成 104 例
 npm run test:engine      # 仅算法引擎测试
 npm run test:api         # 仅 API / 集成测试
-npm run test:web         # 前端单元测试（Vitest + Testing Library，jsdom，160 例）
+npm run test:web         # 前端单元测试（Vitest + Testing Library，jsdom，167 例）
 npm run test:coverage    # Node 内置 V8 覆盖率（含行 / 分支 / 函数覆盖）
 ```
 
-当前基线（版本 1.3.0，数值以实际运行测试为准）：全量 352 例全部通过（引擎 90 + API/集成 102 + 前端 160）；覆盖率行 94.66%、分支 82.91%、函数 93.77%。
+当前基线（版本 1.4.0，数值以实际运行测试为准）：全量 361 例全部通过（引擎 90 + API/集成 104 + 前端 167）；覆盖率行 94.73%、分支 82.68%、函数 93.89%。
 
 ### 8.3 前端自动化 QA
 

@@ -146,21 +146,21 @@ node scripts/seed.js
 
 ## 质量基线
 
-当前版本 1.3.0（2026-12-20）。
+当前版本 1.4.0（2026-12-24）。
 
 | 分组         | 命令                  | 例数 | 覆盖范围                                                          |
 | ------------ | --------------------- | ---- | ----------------------------------------------------------------- |
 | 算法引擎     | `npm run test:engine` | 90   | 六种投票方法、公平分配、排班约束、哈希与法定人数口径              |
-| API / 集成   | `npm run test:api`    | 102  | 真实 HTTP 流程、鉴权与会话、可见性、输入上限、索引、SSE、可观测性 |
-| 前端单元测试 | `npm run test:web`    | 160  | Vitest + Testing Library（jsdom），页面逻辑、草稿与工具库         |
+| API / 集成   | `npm run test:api`    | 104  | 真实 HTTP 流程、鉴权与会话、可见性、输入上限、索引、SSE、可观测性 |
+| 前端单元测试 | `npm run test:web`    | 167  | Vitest + Testing Library（jsdom），页面逻辑、草稿与工具库         |
 
-全量自动化测试共 **352 例**；Node 内置 V8 覆盖率口径（`npm run test:coverage`，覆盖后端与引擎范围）：
+全量自动化测试共 **361 例**；Node 内置 V8 覆盖率口径（`npm run test:coverage`，覆盖后端与引擎范围）：
 
 | 维度     | 覆盖率 |
 | -------- | ------ |
-| 行覆盖   | 94.66% |
-| 分支覆盖 | 82.91% |
-| 函数覆盖 | 93.77% |
+| 行覆盖   | 94.73% |
+| 分支覆盖 | 82.68% |
+| 函数覆盖 | 93.89% |
 
 Web QA 自动化（`npm run qa:web`）：smoke 冒烟 59 项、axe-core 可访问性扫描 34 个页面状态 0 违例（规则标签含 `wcag22a` / `wcag22aa`）、e2e 端到端 15 项。
 
@@ -210,7 +210,8 @@ CI（`.github/workflows/ci.yml`）在 Node 22.x 上执行安装、`npm audit --a
 | [docs/RUNBOOK.md](docs/RUNBOOK.md)           | 线上常见故障处理手册                   |
 | [docs/SECURITY.md](docs/SECURITY.md)         | 安全策略与漏洞报告渠道                 |
 | [docs/RELEASE.md](docs/RELEASE.md)           | 版本策略、发布检查清单与回滚步骤       |
-| [docs/verification.md](docs/verification.md) | 凭据复核流程与口径                     |
+| [docs/DESIGN.md](docs/DESIGN.md)             | 设计语言、色彩令牌与组件规范           |
+| [docs/verification.md](docs/verification.md) | 测试、覆盖率与前端 QA 基线             |
 | [docs/credits.md](docs/credits.md)           | 致谢与第三方说明                       |
 | [docs/legal/](docs/legal/)                   | 隐私政策、服务条款、数据与 Cookie 说明 |
 

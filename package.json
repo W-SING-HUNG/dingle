@@ -1,7 +1,7 @@
 {
   "name": "dingle",
   "productName": "定了 Dingle",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": false,
   "type": "module",
   "description": "定了 Dingle — 群体决策与公平分配引擎：六种投票方法、公平分配与约束排班，结果可独立复核",

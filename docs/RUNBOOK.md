@@ -29,7 +29,7 @@ docker compose exec dingle node -e "fetch('http://127.0.0.1:8787/api/health').th
 返回示例：
 
 ```json
-{ "ok": true, "version": "1.3.0", "uptime": 1234, "db": "ok" }
+{ "ok": true, "version": "1.4.0", "uptime": 1234, "db": "ok" }
 ```
 
 判读：

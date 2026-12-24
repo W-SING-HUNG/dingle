@@ -9,7 +9,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: dingle:1.3.0
+    image: dingle:1.4.0
     container_name: dingle
     restart: unless-stopped
     ports:
