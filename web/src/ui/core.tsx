@@ -26,6 +26,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'quiet' | 'danger' | 'jade';
 type Size = 'sm' | 'md' | 'lg';
 
 export function Button({
+  type = 'button',
   variant = 'secondary',
   size = 'md',
   block,
@@ -54,7 +55,13 @@ export function Button({
     .filter(Boolean)
     .join(' ');
   return (
-    <button className={cls} aria-busy={loading || undefined} disabled={props.disabled || loading} {...props}>
+    <button
+      type={type}
+      className={cls}
+      aria-busy={loading || undefined}
+      disabled={props.disabled || loading}
+      {...props}
+    >
       {icon ? <Icon name={icon} size={size === 'sm' ? 15 : 17} /> : null}
       {children}
       {iconRight ? <Icon name={iconRight} size={size === 'sm' ? 15 : 17} /> : null}
@@ -63,6 +70,7 @@ export function Button({
 }
 
 export function IconButton({
+  type = 'button',
   name,
   label,
   size = 18,
@@ -70,7 +78,7 @@ export function IconButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { name: IconName; label: string; size?: number }) {
   return (
-    <button className={`dg-iconbtn ${className}`} aria-label={label} title={label} {...props}>
+    <button type={type} className={`dg-iconbtn ${className}`} aria-label={label} title={label} {...props}>
       <Icon name={name} size={size} />
     </button>
   );

@@ -79,15 +79,18 @@ export function ResultMatrix({
   );
 }
 
-export function ResultExplanation({ result }: { result: Result }) {
+export function ResultExplanation({ result, compact = false }: { result: Result; compact?: boolean }) {
   const consistency = result.consistency;
+  const lines = (result.explanation || []).slice(0, compact ? 2 : Infinity);
   return (
     <div className="stack-2">
-      <ul className="dg-explain-list">
-        {(result.explanation || []).map((line, i) => (
-          <li key={i}>{line}</li>
-        ))}
-      </ul>
+      {lines.length > 0 && (
+        <ul className="dg-explain-list">
+          {lines.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      )}
       {result.method === 'ranking' && consistency && (
         <div className="row row-2 wrap" style={{ gap: 8 }}>
           {consistency.condorcetWinnerExists ? (
@@ -118,26 +121,26 @@ export function ResultIntegrity({ result, compact = false }: { result: Result; c
   const hash = result.integrity?.hash || '';
   const short = hash.length > 16 ? hash.slice(0, 16) : hash;
   return (
-    <div className="stack-1">
-      <dl className="dg-kv">
+    <dl className="stack-1 rs-kv">
+      <div className="rs-kv__row">
         <dt>算法</dt>
         <dd>{algorithmName(result)}</dd>
-      </dl>
-      <dl className="dg-kv">
+      </div>
+      <div className="rs-kv__row">
         <dt>有效选票</dt>
         <dd className="num">{result.integrity?.ballotCount ?? result.counts.voted}</dd>
-      </dl>
+      </div>
       {!compact && (
-        <dl className="dg-kv">
+        <div className="rs-kv__row">
           <dt>生成时间</dt>
           <dd>
             {result.integrity?.computedAt
               ? new Date(result.integrity.computedAt).toLocaleString('zh-CN')
               : '—'}
           </dd>
-        </dl>
+        </div>
       )}
-      <dl className="dg-kv">
+      <div className="rs-kv__row">
         <dt>完整性哈希</dt>
         <dd>
           <span className="dg-copy-inline" title={hash}>
@@ -145,7 +148,7 @@ export function ResultIntegrity({ result, compact = false }: { result: Result; c
           </span>
           <CopyButton text={hash} label="复制" doneLabel="已复制" size="sm" variant="quiet" />
         </dd>
-      </dl>
-    </div>
+      </div>
+    </dl>
   );
 }

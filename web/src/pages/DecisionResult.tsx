@@ -5,7 +5,7 @@
 import { Link, navigate } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { useDocTitle } from '../lib/hooks';
-import { Badge, Button, Card, EmptyState, Panel } from '../ui';
+import { Badge, Button, Card, CopyButton, EmptyState, Panel } from '../ui';
 import { METHOD_META } from './decision/meta';
 import { useDecision } from './decision/useDecision';
 import { ResultSummary } from './decision/result/ResultSummary';
@@ -91,14 +91,16 @@ export default function DecisionResult({ id }: Props) {
     );
   }
 
+  const absUrl = `${window.location.origin}${decision.shareUrl}`;
   const isYesNo = decision.method === 'yes_no';
+  const hash = result.integrity?.hash || '';
 
   return (
     <div className="page" style={{ paddingBlock: '28px 80px' }}>
-      <div className="stack-5" style={{ maxWidth: 1080, margin: '0 auto' }}>
+      <div className="rs-shell">
         <h1 className="sr-only">{decision.title} · 决策结果</h1>
         <div className="row-between wrap">
-          <Link className="t-sm muted" href={`/d/${id}`}>
+          <Link className="t-sm" href={`/d/${id}`}>
             ← 返回决策页
           </Link>
           <Badge tone="outline">{METHOD_META[decision.method].label}</Badge>
@@ -106,14 +108,38 @@ export default function DecisionResult({ id }: Props) {
 
         <ResultSummary decision={decision} result={result} />
 
-        <div className="dg-detail-grid">
+        <div className="rs-grid">
           <ResultDetails decision={decision} result={result} />
-          <Card className="stack-4" padSm>
-            <h2 className="t-lg">决策卡</h2>
-            <DecisionCardCanvas decision={decision} result={result} />
-            <Panel className="stack-2">
-              <div className="eyebrow">复核与导出</div>
-              <p className="t-sm muted">凭据包含选项、选票与结果哈希，可独立重算复核。</p>
+
+          <aside className="rs-side">
+            <Card className="stack-3" padSm>
+              <h2 className="t-lg">决定卡</h2>
+              <p className="t-sm muted">可保存为图片分享到群聊。</p>
+              <DecisionCardCanvas decision={decision} result={result} />
+            </Card>
+
+            <Card className="stack-3" padSm>
+              <h2 className="t-lg">凭据与复核</h2>
+              <dl className="rs-kv">
+                <div className="rs-kv__row">
+                  <dt>完整性哈希</dt>
+                  <dd className="rs-kv__hash">
+                    <span className="dg-copy-inline" title={hash}>
+                      {hash || '—'}
+                    </span>
+                    {hash && (
+                      <CopyButton text={hash} label="复制" doneLabel="已复制" size="sm" variant="quiet" />
+                    )}
+                  </dd>
+                </div>
+                {result.integrity?.version && (
+                  <div className="rs-kv__row">
+                    <dt>算法版本</dt>
+                    <dd>{result.integrity.version}</dd>
+                  </div>
+                )}
+              </dl>
+              <p className="t-sm muted">凭据包含选项、选票与结果哈希，可在复核页独立重算验证。</p>
               <div className="row row-2 wrap">
                 <Button
                   size="sm"
@@ -126,12 +152,19 @@ export default function DecisionResult({ id }: Props) {
                 </Button>
                 <Link href={`/verify?decisionId=${id}`}>
                   <Button size="sm" variant="quiet" icon="shield">
-                    前往复核页
+                    前往复核
                   </Button>
                 </Link>
               </div>
-            </Panel>
-          </Card>
+            </Card>
+          </aside>
+        </div>
+
+        <div className="rs-foot">
+          <Link href={`/d/${id}`}>
+            <Button variant="secondary">返回决策详情</Button>
+          </Link>
+          <CopyButton text={absUrl} label="复制结果链接" doneLabel="已复制" variant="quiet" />
         </div>
 
         {isYesNo && (

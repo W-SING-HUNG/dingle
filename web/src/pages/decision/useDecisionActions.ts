@@ -54,6 +54,14 @@ export function useDecisionActions(
             myBallot: res.ballot,
             votedCount: res.votedCount,
             participantCount: res.participantCount,
+            // 本地同步参与者名单：投票接口只返回计数，避免名单仍显示「未投」直到刷新页面
+            participants:
+              d.participants?.map((p) => (p.id === d.myParticipant?.id ? { ...p, hasVoted: true } : p)) ??
+              d.participants,
+            notVotedCount:
+              d.notVotedCount != null && !d.myParticipant?.hasVoted
+                ? Math.max(0, d.notVotedCount - 1)
+                : d.notVotedCount,
             myParticipant: d.myParticipant ? { ...d.myParticipant, hasVoted: true } : d.myParticipant
           }
       );

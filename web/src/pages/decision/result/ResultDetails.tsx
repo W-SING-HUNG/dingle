@@ -13,27 +13,32 @@ export function ResultDetails({ decision, result }: { decision: DecisionDTO; res
       : `聚合规则：${METHOD_META[result.method].algo}。`;
 
   return (
-    <Card className="stack-4" padSm>
-      <h2 className="t-lg">排名</h2>
-      <ResultBars result={result} />
+    <div className="stack-4">
+      <Card className="stack-4" padSm>
+        <h2 className="t-lg">得票分布</h2>
+        <ResultBars result={result} />
+      </Card>
 
       {result.method === 'ranking' && result.pairwise && (
-        <section className="stack-2">
-          <h3 className="t-md">两两对比矩阵</h3>
-          <ResultMatrix result={result} options={decision.options} />
-        </section>
+        <Card className="stack-2" padSm>
+          <h2 className="t-lg">两两偏好对比矩阵</h2>
+          <p className="t-sm muted">格子数字表示偏好「行选项」胜过「列选项」的票数。</p>
+          <div className="rs-matrix-wrap">
+            <ResultMatrix result={result} options={decision.options} />
+          </div>
+        </Card>
       )}
 
-      <section className="stack-2">
-        <h3 className="t-md">计算方法</h3>
+      <Card className="stack-2" padSm>
+        <h2 className="t-lg">计算方法</h2>
         <p className="t-sm muted">{algoNote}</p>
         <ResultExplanation result={result} />
-      </section>
+      </Card>
 
-      <section className="stack-2">
-        <h3 className="t-md">完整性凭据</h3>
+      <Card className="stack-2" padSm>
+        <h2 className="t-lg">完整性凭据</h2>
         <ResultIntegrity result={result} />
-      </section>
-    </Card>
+      </Card>
+    </div>
   );
 }
