@@ -11,9 +11,10 @@ interface ResultPanelProps {
   result: SchedResult | null;
   draft: SchedDraft;
   showExportHint: boolean;
+  title?: string;
 }
 
-export function ResultPanel({ previewing, err, result, draft, showExportHint }: ResultPanelProps) {
+export function ResultPanel({ previewing, err, result, draft, showExportHint, title }: ResultPanelProps) {
   const chip = previewing
     ? { text: '正在求解…', busy: true }
     : err
@@ -44,7 +45,7 @@ export function ResultPanel({ previewing, err, result, draft, showExportHint }: 
             <div className="dg-skel dg-skel--line" />
           </div>
         ) : result ? (
-          <ScheduleResultView draft={draft} result={result} />
+          <ScheduleResultView draft={draft} result={result} title={title} />
         ) : (
           <EmptyState
             icon="calendar"
