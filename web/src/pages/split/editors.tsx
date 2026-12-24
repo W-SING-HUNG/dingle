@@ -22,16 +22,16 @@ export function BillEditor({ draft, onPatch }: EditorProps) {
   const totalCents = expenses.reduce((s, e) => s + Math.round((Number(e.amountYuan) || 0) * 100), 0);
 
   return (
-    <div className="stack-5">
+    <div className="stack-4">
       <Panel>
         <fieldset className="tl-fieldset">
           <legend className="tl-fieldset__legend">参与成员</legend>
-          <div className="tl-panel__head tl-panel__head--hint">
-            <span className="tl-panel__hint">至少 2 人</span>
-          </div>
-          <div className="tl-list">
-            {members.map((m) => (
-              <div className="tl-row" key={m.id}>
+          <div className="tl-mem">
+            {members.map((m, i) => (
+              <div className="tl-mem-row" key={m.id}>
+                <span className="tl-mem-row__idx num" aria-hidden="true">
+                  {i + 1}
+                </span>
                 <Input
                   className="grow"
                   value={m.name}
@@ -61,19 +61,17 @@ export function BillEditor({ draft, onPatch }: EditorProps) {
               </div>
             ))}
           </div>
-          <Button
-            variant="quiet"
-            size="sm"
-            icon="plus"
-            className="tl-add"
+          <button
+            type="button"
+            className="tl-addbtn"
             onClick={() =>
               onPatch((d) => {
                 d.bill.members.push({ id: tempId('m'), name: '' });
               })
             }
           >
-            添加成员
-          </Button>
+            <span aria-hidden="true">＋</span> 添加成员
+          </button>
         </fieldset>
       </Panel>
 
@@ -82,95 +80,129 @@ export function BillEditor({ draft, onPatch }: EditorProps) {
           <legend className="tl-fieldset__legend">支出记录</legend>
           {expenses.length > 0 && (
             <div className="tl-panel__head tl-panel__head--hint">
-              <span className="tl-panel__hint">合计 {fmtCents(totalCents)}</span>
+              <span className="tl-panel__hint">
+                共 {expenses.length} 笔 · 合计 <span className="num">{fmtCents(totalCents)}</span>
+              </span>
             </div>
           )}
-          <div className="tl-list">
-            {expenses.map((e) => (
-              <div className="tl-panel tl-panel--sub" key={e.id}>
-                <div className="tl-row">
-                  <Input
-                    className="grow"
-                    value={e.label}
-                    aria-label="支出说明"
-                    placeholder="支出说明"
-                    onChange={(ev) =>
-                      onPatch((d) => {
-                        const t = d.bill.expenses.find((x) => x.id === e.id);
-                        if (t) t.label = ev.target.value;
-                      })
-                    }
-                  />
-                  <Select
-                    aria-label="付款人"
-                    value={e.payer}
-                    onChange={(ev) =>
-                      onPatch((d) => {
-                        const t = d.bill.expenses.find((x) => x.id === e.id);
-                        if (t) t.payer = ev.target.value;
-                      })
-                    }
-                  >
-                    {members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name || '未命名'}
-                      </option>
-                    ))}
-                  </Select>
-                  <div className="dg-input-group">
+          <div className="tl-exp-list">
+            {expenses.map((e, idx) => {
+              const allIn = members.length > 0 && members.every((m) => e.participants.includes(m.id));
+              return (
+                <div className="tl-exp" key={e.id}>
+                  <div className="tl-exp-row">
+                    <span className="tl-exp-idx num" aria-hidden="true">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
                     <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      aria-label="金额（元）"
-                      value={e.amountYuan}
-                      className="tl-amount-input"
+                      className="grow"
+                      value={e.label}
+                      aria-label="支出说明"
+                      placeholder="支出说明，比如：火锅晚饭"
                       onChange={(ev) =>
                         onPatch((d) => {
                           const t = d.bill.expenses.find((x) => x.id === e.id);
-                          if (t) t.amountYuan = ev.target.value;
+                          if (t) t.label = ev.target.value;
                         })
                       }
                     />
-                    <span className="dg-input-suffix">元</span>
-                  </div>
-                  <IconButton
-                    name="trash"
-                    label="删除支出"
-                    onClick={() =>
-                      onPatch((d) => {
-                        d.bill.expenses = d.bill.expenses.filter((x) => x.id !== e.id);
-                      })
-                    }
-                  />
-                </div>
-                <div className="tl-row tl-row--mt2">
-                  <span className="tl-field-label">参与人</span>
-                  {members.map((m) => (
-                    <Checkbox
-                      key={m.id}
-                      checked={e.participants.includes(m.id)}
-                      label={m.name || '未命名'}
-                      onChange={(v) =>
+                    <div className="dg-input-group tl-exp-amt">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        aria-label="金额（元）"
+                        placeholder="0.00"
+                        value={e.amountYuan}
+                        className="tl-amount-input"
+                        onChange={(ev) =>
+                          onPatch((d) => {
+                            const t = d.bill.expenses.find((x) => x.id === e.id);
+                            if (t) t.amountYuan = ev.target.value;
+                          })
+                        }
+                      />
+                      <span className="dg-input-suffix">元</span>
+                    </div>
+                    <IconButton
+                      name="trash"
+                      label="删除支出"
+                      onClick={() =>
                         onPatch((d) => {
-                          const t = d.bill.expenses.find((x) => x.id === e.id);
-                          if (!t) return;
-                          t.participants = v
-                            ? [...t.participants, m.id]
-                            : t.participants.filter((p) => p !== m.id);
+                          d.bill.expenses = d.bill.expenses.filter((x) => x.id !== e.id);
                         })
                       }
                     />
-                  ))}
+                  </div>
+                  <div className="tl-exp-row tl-exp-row--meta">
+                    <label className="tl-exp-field">
+                      <span className="tl-field-label">付款人</span>
+                      <Select
+                        aria-label="付款人"
+                        value={e.payer}
+                        onChange={(ev) =>
+                          onPatch((d) => {
+                            const t = d.bill.expenses.find((x) => x.id === e.id);
+                            if (t) t.payer = ev.target.value;
+                          })
+                        }
+                      >
+                        {members.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name || '未命名'}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                    <div className="tl-exp-field tl-exp-field--grow">
+                      <div className="tl-exp-field__head">
+                        <span className="tl-field-label">参与分摊</span>
+                        <button
+                          type="button"
+                          className="tl-mini"
+                          onClick={() =>
+                            onPatch((d) => {
+                              const t = d.bill.expenses.find((x) => x.id === e.id);
+                              if (!t) return;
+                              t.participants = allIn ? [] : d.bill.members.map((m) => m.id);
+                            })
+                          }
+                        >
+                          {allIn ? '清空' : '全选'}
+                        </button>
+                      </div>
+                      <div className="tl-chips" role="group" aria-label="参与分摊成员">
+                        {members.map((m) => (
+                          <span
+                            className={`tl-chip ${e.participants.includes(m.id) ? 'is-on' : ''}`}
+                            key={m.id}
+                          >
+                            <Checkbox
+                              checked={e.participants.includes(m.id)}
+                              label={m.name || '未命名'}
+                              onChange={(v) =>
+                                onPatch((d) => {
+                                  const t = d.bill.expenses.find((x) => x.id === e.id);
+                                  if (!t) return;
+                                  t.participants = v
+                                    ? [...t.participants, m.id]
+                                    : t.participants.filter((p) => p !== m.id);
+                                })
+                              }
+                            />
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
-          <Button
-            variant="quiet"
-            size="sm"
-            icon="plus"
-            className="tl-add"
+          <button
+            type="button"
+            className="tl-addbtn"
             onClick={() =>
               onPatch((d) => {
                 const first = d.bill.members[0]?.id ?? '';
@@ -184,8 +216,8 @@ export function BillEditor({ draft, onPatch }: EditorProps) {
               })
             }
           >
-            添加支出
-          </Button>
+            <span aria-hidden="true">＋</span> 添加支出
+          </button>
         </fieldset>
       </Panel>
     </div>

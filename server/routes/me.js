@@ -18,7 +18,8 @@ const ACTION_LABEL = {
   'space.invite': '生成邀请码',
   'split.create': '创建分配方案',
   'schedule.create': '创建排班表',
-  'user.register': '注册账号'
+  'user.register': '注册账号',
+  'user.login': '登录账号'
 };
 
 export function register(router) {
@@ -67,9 +68,21 @@ export function register(router) {
     const avgHours = hours.length ? hours.reduce((a, b) => a + b, 0) / hours.length : 0;
 
     const events = all(
-      `SELECT * FROM events
-        WHERE actor = ? OR ref_id IN (SELECT id FROM decisions WHERE owner_id = ?)
-        ORDER BY id DESC LIMIT 12`,
+      `SELECT e.*,
+           CASE
+             WHEN e.ref_type = 'decision' THEN d.title
+             WHEN e.ref_type IN ('split', 'assign', 'rent') THEN sp.title
+             WHEN e.ref_type = 'schedule' THEN sc.title
+             WHEN e.ref_type = 'space' THEN s.name
+             ELSE NULL
+           END AS target_title
+        FROM events e
+        LEFT JOIN decisions d ON e.ref_type = 'decision' AND d.id = e.ref_id
+        LEFT JOIN splits sp ON e.ref_type IN ('split', 'assign', 'rent') AND sp.id = e.ref_id
+        LEFT JOIN schedules sc ON e.ref_type = 'schedule' AND sc.id = e.ref_id
+        LEFT JOIN spaces s ON e.ref_type = 'space' AND s.id = e.ref_id
+        WHERE e.actor = ? OR e.ref_id IN (SELECT id FROM decisions WHERE owner_id = ?)
+        ORDER BY e.id DESC LIMIT 12`,
       uid,
       uid
     );
@@ -90,6 +103,7 @@ export function register(router) {
         label: ACTION_LABEL[e.kind] || e.kind,
         refType: e.ref_type,
         refId: e.ref_id,
+        title: e.target_title || null,
         at: e.at
       }))
     });

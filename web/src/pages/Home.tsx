@@ -3,11 +3,12 @@
  * 数据：GET /api/me/overview；决策类型复用 decision/types 的 DecisionDTO。
  */
 import { useMemo, useState } from 'react';
-import { useAsync, useCountdown, useDocTitle } from '../lib/hooks';
+import { useAction, useAsync, useCountdown, useDocTitle } from '../lib/hooks';
 import { api, errorText } from '../lib/api';
 import { Link, navigate } from '../lib/router';
 import { useSession } from '../lib/session';
-import { fmtRelative } from '../lib/format';
+import { fmtDate, fmtRelative } from '../lib/format';
+import { toast } from '../lib/toast';
 import {
   Badge,
   Button,
@@ -15,11 +16,14 @@ import {
   Chip,
   EmptyState,
   ErrorPanel,
+  Field,
   Icon,
+  Input,
+  Modal,
+  Panel,
   Progress,
-  Skeleton,
-  Stat,
-  Turnout
+  Select,
+  Skeleton
 } from '../ui';
 import { METHOD_META } from './decision/meta';
 import type { DecisionDTO } from './decision/types';
@@ -39,6 +43,7 @@ type ActivityItem = {
   label: string;
   refType: string | null;
   refId: string | null;
+  title: string | null;
   at: string;
 };
 
@@ -58,33 +63,14 @@ type Overview = {
 type StatusFilter = 'all' | 'pending' | 'open';
 type SortKey = 'newest' | 'deadline';
 
-/** 结果一句话：胜者名 / 并列 / 表决是否通过 */
-function winnerLabel(d: DecisionDTO): string | null {
-  if (!d.result) return null;
-  const r = d.result;
-  const voted = r.counts?.voted ?? d.votedCount ?? 0;
-  if (d.method === 'yes_no') {
-    if (r.passed === true) return '表决通过';
-    if (r.passed === false) return '未通过';
-  }
-  const labelOf = (id: string) => d.options?.find((o) => o.id === id)?.label;
-  if (r.winner) {
-    const label = labelOf(r.winner);
-    return label ? `胜者：${label}` : '已出结果';
-  }
-  if (Array.isArray(r.winners) && r.winners.length && voted > 0) {
-    const labels = r.winners.map(labelOf).filter((v): v is string => Boolean(v));
-    if (labels.length) {
-      return labels.length > 1 ? `并列：${labels.join('、')}` : `胜者：${labels[0]}`;
-    }
-  }
-  return null;
-}
-
-const KIND_LABEL: Record<string, string> = {
-  'user.login': '登录了账号',
-  'user.register': '注册了账号'
-};
+const PURPOSE_OPTIONS = [
+  { id: 'dorm', label: '宿舍' },
+  { id: 'family', label: '家庭' },
+  { id: 'club', label: '社团' },
+  { id: 'team', label: '团队' },
+  { id: 'class', label: '班级' },
+  { id: 'other', label: '其他' }
+];
 
 /** 按动态类型解析可跳转路由；无关联对象时返回 null */
 function activityHref(a: ActivityItem): string | null {
@@ -94,6 +80,14 @@ function activityHref(a: ActivityItem): string | null {
   if (a.refType === 'split') return `/split/${a.refId}`;
   if (a.refType === 'schedule') return `/schedule/${a.refId}`;
   return null;
+}
+
+function activityIcon(a: ActivityItem): Parameters<typeof Icon>[0]['name'] {
+  if (a.refType === 'decision') return 'list';
+  if (a.refType === 'space') return 'users';
+  if (a.refType === 'split') return 'wallet';
+  if (a.refType === 'schedule') return 'calendar';
+  return 'user';
 }
 
 /** 按当前时段返回问候语 */
@@ -144,84 +138,47 @@ function QuickEntries() {
   );
 }
 
-/** 待投票决策卡片：展示方法、所属空间与截止倒计时 */
-function PendingCard({ d }: { d: DecisionDTO }) {
+/** 决策紧凑行卡：状态色条 + 标题方法 + 截止与参与进度，整卡可点 */
+function DecisionRow({ d, status }: { d: DecisionDTO; status: 'pending' | 'open' }) {
   const countdown = useCountdown(d.deadline);
+  const soon = Boolean(d.deadline) && countdown.text !== null && !countdown.text.includes('天');
   return (
-    <Card hover className="ws-dcard">
-      <div className="ws-dcard__top">
-        <div className="grow">
-          <Link href={`/d/${d.id}`} className="ws-dcard__title clamp-2">
-            {d.title}
-          </Link>
-          <div className="ws-dcard__meta">
-            <Badge tone="brand">{METHOD_META[d.method]?.label || '决策'}</Badge>
-            {d.spaceName ? <span className="t-xs muted">{d.spaceName}</span> : null}
-            {countdown.text ? (
-              <span className="t-xs muted row row-2 nowrap">
+    <Link href={`/d/${d.id}`} className="ws-drow">
+      <span className="ws-drow__bar" data-status={status} aria-hidden="true" />
+      <div className="ws-drow__main">
+        <div className="ws-drow__top">
+          <span className="ws-drow__title clamp-2">{d.title}</span>
+          <Badge tone="outline">{METHOD_META[d.method]?.label || '决策'}</Badge>
+        </div>
+        <div className="ws-drow__meta">
+          <span className="truncate">{d.spaceName || '独立决策'}</span>
+          <span className="ws-drow__dot" aria-hidden="true" />
+          {d.deadline ? (
+            soon ? (
+              <span className="ws-drow__deadline">
                 <Icon name="clock" size={13} />
                 <span className="num">剩 {countdown.text}</span>
               </span>
-            ) : null}
-          </div>
-        </div>
-      </div>
-      <div className="ws-dcard__foot">
-        <Turnout voted={d.votedCount} total={d.participantCount} label="参与率" />
-        <Button variant="primary" size="sm" iconRight="arrow-right" onClick={() => navigate(`/d/${d.id}`)}>
-          参与投票
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-/** 进行中决策卡片：展示参与进度、截止时间与胜者结论 */
-function OpenCard({ d }: { d: DecisionDTO }) {
-  const countdown = useCountdown(d.deadline);
-  const winner = winnerLabel(d);
-  return (
-    <Card hover className="ws-dcard">
-      <div className="ws-dcard__top">
-        <div className="grow">
-          <Link href={`/d/${d.id}`} className="ws-dcard__title clamp-2">
-            {d.title}
-          </Link>
-          <div className="ws-dcard__meta">
-            <Badge tone="outline">{METHOD_META[d.method]?.label || '决策'}</Badge>
-            {d.spaceName ? <span className="t-xs muted">{d.spaceName}</span> : null}
-          </div>
-        </div>
-      </div>
-      <div className="stack-2">
-        <Progress thin value={d.participationPct} />
-        <div className="row-between t-xs">
-          <span className="muted">
-            参与{' '}
-            <span className="num">
-              {d.votedCount}/{d.participantCount}
-            </span>
-          </span>
-          {countdown.text ? (
-            <span className="muted nowrap">
-              <span className="num">{countdown.text}</span> 后截止
-            </span>
+            ) : (
+              <span>截止 {fmtDate(d.deadline)}</span>
+            )
           ) : (
-            <span className="muted">不限截止时间</span>
+            <span>不限截止时间</span>
           )}
+          <span className="ws-drow__dot" aria-hidden="true" />
+          <span className="num">
+            {d.votedCount}/{d.participantCount} 已投
+          </span>
         </div>
       </div>
-      <div className="ws-dcard__foot">
-        {winner ? (
-          <span className="t-sm jade-text">{winner}</span>
-        ) : (
-          <span className="muted t-sm">进行中</span>
-        )}
-        <Link href={`/d/${d.id}`} className="ws-dcard__link">
-          查看 <Icon name="chevron-right" size={14} />
-        </Link>
+      <div className="ws-drow__side">
+        <span className="ws-drow__status" data-status={status}>
+          {status === 'pending' ? '待投票' : '进行中'}
+        </span>
+        <Progress thin value={d.participationPct} label="参与进度" />
+        <Icon name="chevron-right" size={16} className="ws-drow__chevron" />
       </div>
-    </Card>
+    </Link>
   );
 }
 
@@ -236,9 +193,40 @@ export default function Home() {
   const { user, loading: sessionLoading } = useSession();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('newest');
+  const [spaceModal, setSpaceModal] = useState<'create' | 'join' | null>(null);
+  const [draftName, setDraftName] = useState('');
+  const [draftPurpose, setDraftPurpose] = useState('dorm');
+  const [draftCode, setDraftCode] = useState('');
 
   const overview = useAsync<Overview>(() => api.get('/api/me/overview'), [], {
     enabled: Boolean(user)
+  });
+
+  const createAction = useAction(async () => {
+    const name = draftName.trim();
+    if (name.length < 2 || name.length > 30) {
+      toast.error('空间名称需为 2–30 个字');
+      return;
+    }
+    const res = await api.post<{ space: SpaceItem }>('/api/spaces', { name, purpose: draftPurpose });
+    toast.success('空间已创建');
+    setSpaceModal(null);
+    setDraftName('');
+    overview.reload();
+    navigate(`/space/${res.space.id}`);
+  });
+
+  const joinAction = useAction(async () => {
+    const code = draftCode.trim();
+    if (!code) {
+      toast.error('请填写邀请码');
+      return;
+    }
+    await api.post('/api/spaces/join', { code });
+    toast.success('已加入空间');
+    setSpaceModal(null);
+    setDraftCode('');
+    overview.reload();
   });
 
   const visible = useMemo(() => {
@@ -333,24 +321,45 @@ export default function Home() {
   const pending = visible.pending;
   const open = visible.open;
   const decisionsEmpty = pending.length === 0 && open.length === 0;
-  const isEmpty = decisionsEmpty && spaces.length === 0;
 
-  const summary = pending.length
-    ? `${pending.length} 个决策待投票`
-    : open.length
-      ? `${open.length} 个决策进行中`
-      : '暂无进行中的决策';
+  const kpis = [
+    {
+      key: 'pending',
+      label: '待我投票',
+      value: pending.length,
+      hint: '等你参与表决',
+      active: statusFilter === 'pending',
+      onClick: () => setStatusFilter('pending'),
+      tone: pending.length > 0 ? ('brand' as const) : undefined
+    },
+    {
+      key: 'open',
+      label: '进行中',
+      value: open.length,
+      hint: '已投票的决策',
+      active: statusFilter === 'open',
+      onClick: () => setStatusFilter('open')
+    },
+    { key: 'spaces', label: '我的空间', value: spaces.length, hint: '群体共同事项' },
+    { key: 'votes', label: '累计投票', value: o.stats.votesCast, hint: '已投出的票数', unit: '张' }
+  ];
+
+  const filterCount = (v: StatusFilter) =>
+    v === 'pending' ? pending.length : v === 'open' ? open.length : pending.length + open.length;
 
   return (
     <div className="page ws-page">
-      {/* 欢迎区 */}
+      {/* 页头行 */}
       <section className="ws-hero">
-        <div>
+        <div className="stack-2">
           <div className="eyebrow">工作台</div>
           <h1 className="ws-hero__title">
             {greeting()}，{user.name}
           </h1>
-          <p className="ws-hero__sub">{summary}。</p>
+          <p className="ws-hero__sub">
+            今天 {fmtDate(new Date().toISOString())}
+            {pending.length > 0 ? ` · ${pending.length} 个决策待你投票` : ' · 暂无待投票的决策'}
+          </p>
         </div>
         <div className="ws-hero__actions">
           <Link href="/new">
@@ -371,222 +380,226 @@ export default function Home() {
         </div>
       </section>
 
-      {isEmpty ? (
-        <section className="ws-section">
-          <Card>
-            <EmptyState
-              icon="inbox"
-              title="暂无决策，可从常用事项开始"
-              desc="将链接发送至群体，参与者投票后生成可核对的结果。"
-              action={
-                <Link href="/new">
-                  <Button size="sm" variant="primary" icon="plus">
-                    发起决策
-                  </Button>
-                </Link>
-              }
-            />
+      {/* KPI 统计带 */}
+      <section className="ws-kpis">
+        {kpis.map((k) => (
+          <Card
+            key={k.key}
+            padSm
+            className={`ws-kpi${k.active ? ' is-active' : ''}`}
+            onClick={k.onClick}
+            as={k.onClick ? 'button' : 'div'}
+          >
+            <span className="ws-kpi__label">{k.label}</span>
+            <span className="ws-kpi__value" data-tone={k.tone}>
+              <span className="num">{k.value}</span>
+              {k.unit ? <span className="ws-kpi__unit">{k.unit}</span> : null}
+            </span>
+            <span className="ws-kpi__hint">{k.hint}</span>
           </Card>
-          <div className="ws-section">
-            <QuickEntries />
-          </div>
-        </section>
-      ) : (
-        <>
-          {/* 筛选与排序 */}
-          <section className="ws-section">
-            <div className="row-between wrap" style={{ gap: 12 }}>
-              <div className="row row-2 wrap" role="group" aria-label="按状态筛选决策">
-                {FILTER_OPTIONS.map((opt) => (
-                  <Chip
-                    key={opt.value}
-                    active={statusFilter === opt.value}
-                    onClick={() => setStatusFilter(opt.value)}
-                  >
-                    {opt.label}
-                  </Chip>
-                ))}
-              </div>
-              <label className="row row-2 nowrap" style={{ gap: 8 }}>
-                <span className="t-xs muted nowrap">排序</span>
-                <select
-                  aria-label="排序方式"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortKey)}
-                  className="dg-select"
+        ))}
+      </section>
+
+      <div className="ws-layout">
+        {/* 主区：我的决策 */}
+        <section className="ws-main">
+          <div className="ws-toolbar">
+            <div className="row row-2 wrap" role="group" aria-label="按状态筛选决策">
+              {FILTER_OPTIONS.map((opt) => (
+                <Chip
+                  key={opt.value}
+                  active={statusFilter === opt.value}
+                  onClick={() => setStatusFilter(opt.value)}
                 >
-                  <option value="newest">最新创建</option>
-                  <option value="deadline">截止最近</option>
-                </select>
-              </label>
+                  {opt.label}
+                  <span className="num ws-chip__count">{filterCount(opt.value)}</span>
+                </Chip>
+              ))}
             </div>
-          </section>
+            <label className="row row-2 nowrap" style={{ gap: 8 }} htmlFor="home-sort">
+              <span className="t-xs muted nowrap">排序</span>
+              <Select
+                id="home-sort"
+                aria-label="排序方式"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+              >
+                <option value="newest">最新创建</option>
+                <option value="deadline">截止最近</option>
+              </Select>
+            </label>
+          </div>
 
-          {/* 待我投票：最优先 */}
-          {pending.length > 0 && (
-            <section className="ws-section">
-              <div className="ws-section__head">
-                <h2 className="ws-section__title">待我投票</h2>
-                <span className="ws-section__hint">待投票决策，投票后移至进行中列表</span>
-              </div>
-              <div className="ws-list">
-                {pending.map((d) => (
-                  <PendingCard key={d.id} d={d} />
-                ))}
-              </div>
-            </section>
+          {decisionsEmpty ? (
+            <Card>
+              <EmptyState
+                icon="inbox"
+                title="当前没有需要你投票的决策"
+                desc="发起新决策并把链接发给群体，参与者投票后会集中展示在这里。"
+                action={
+                  <Link href="/new">
+                    <Button size="sm" variant="primary" icon="plus">
+                      发起新决策
+                    </Button>
+                  </Link>
+                }
+              />
+            </Card>
+          ) : (
+            <div className="ws-list">
+              {pending.map((d) => (
+                <DecisionRow key={d.id} d={d} status="pending" />
+              ))}
+              {open.map((d) => (
+                <DecisionRow key={d.id} d={d} status="open" />
+              ))}
+            </div>
           )}
+        </section>
 
-          {/* 进行中 */}
-          <section className="ws-section">
-            <div className="ws-section__head">
-              <h2 className="ws-section__title">进行中</h2>
-              {open.length === 0 ? <span className="ws-section__hint">暂无进行中的决策</span> : null}
-            </div>
-            {open.length > 0 ? (
-              <div className="ws-grid">
-                {open.map((d) => (
-                  <OpenCard key={d.id} d={d} />
-                ))}
-              </div>
-            ) : (
-              <Card>
-                <EmptyState
-                  icon="list"
-                  title={decisionsEmpty ? '当前筛选下没有决策' : '暂无进行中的决策'}
-                  desc={
-                    decisionsEmpty
-                      ? '换个筛选条件看看，或发起新决策。'
-                      : '可发起新决策，或从所属空间查看历史记录。'
-                  }
-                  action={
-                    statusFilter !== 'all' ? (
-                      <Button size="sm" variant="ghost" onClick={() => setStatusFilter('all')}>
-                        清除筛选
-                      </Button>
-                    ) : (
-                      <Link href="/new">
-                        <Button size="sm" variant="primary" icon="plus">
-                          发起决策
-                        </Button>
-                      </Link>
-                    )
-                  }
-                />
-              </Card>
-            )}
-          </section>
-
-          {/* 我的空间 */}
-          <section className="ws-section">
-            <div className="ws-section__head">
-              <h2 className="ws-section__title">我的空间</h2>
-              <span className="ws-section__hint">集中管理宿舍、家庭、社团、团队的空间</span>
+        {/* 右栏：我的空间 + 最近动态 */}
+        <aside className="ws-side">
+          <Panel className="ws-side__panel">
+            <div className="ws-side__head">
+              <h2 className="ws-side__title">我的空间</h2>
             </div>
             {spaces.length > 0 ? (
-              <div className="ws-grid ws-grid--2">
+              <div className="ws-space-list">
                 {spaces.map((s) => (
-                  <Card key={s.id} hover className="ws-dcard">
-                    <div className="ws-dcard__top">
-                      <div className="grow">
-                        <Link href={`/space/${s.id}`} className="ws-dcard__title">
-                          {s.name}
-                        </Link>
-                        <div className="ws-dcard__meta">
-                          <Badge tone="outline">{s.purposeLabel}</Badge>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="ws-dcard__foot">
-                      <span className="t-xs muted">
+                  <Link key={s.id} href={`/space/${s.id}`} className="ws-space-row">
+                    <span className="ws-space-row__icon" aria-hidden="true">
+                      <Icon name="users" size={16} />
+                    </span>
+                    <span className="grow">
+                      <span className="ws-space-row__name">{s.name}</span>
+                      <span className="ws-space-row__sub">
                         <span className="num">{s.memberCount}</span> 人 ·{' '}
                         <span className="num">{s.openDecisionCount}</span> 个进行中
                       </span>
-                      <Link href={`/space/${s.id}`} className="ws-dcard__link">
-                        进入 <Icon name="chevron-right" size={14} />
-                      </Link>
-                    </div>
-                  </Card>
+                    </span>
+                    <Icon name="chevron-right" size={16} className="ws-drow__chevron" />
+                  </Link>
                 ))}
               </div>
             ) : (
-              <Card>
-                <EmptyState
-                  icon="users"
-                  title="还没有加入空间"
-                  desc="空间集中管理群体的决策、分配与排班；凭邀请码加入。"
-                  action={
-                    <Link href="/new">
-                      <Button size="sm" variant="primary" icon="plus">
-                        发起决策
-                      </Button>
-                    </Link>
-                  }
-                />
-              </Card>
+              <div className="ws-side__empty">还没有加入空间，凭邀请码加入即可。</div>
             )}
-          </section>
-
-          {/* 数字卡 */}
-          <section className="ws-section">
-            <div className="ws-stats">
-              <Card padSm>
-                <Stat label="我创建的决策" value={o.stats.decisionsCreated} unit="个" />
-              </Card>
-              <Card padSm>
-                <Stat label="投出的票" value={o.stats.votesCast} unit="张" />
-              </Card>
-              <Card padSm>
-                <Stat label="加入的空间" value={o.stats.spaces} unit="个" />
-              </Card>
-              <Card padSm>
-                <Stat
-                  label="平均办结耗时"
-                  value={o.stats.avgResolveHours ? o.stats.avgResolveHours : '—'}
-                  unit={o.stats.avgResolveHours ? '小时' : ''}
-                  hint={o.stats.avgResolveHours ? '从发起到办结' : '暂无已结束决策'}
-                />
-              </Card>
+            <div className="ws-side__actions">
+              <Button variant="secondary" size="sm" icon="plus" onClick={() => setSpaceModal('create')}>
+                新建空间
+              </Button>
+              <Button variant="secondary" size="sm" icon="key" onClick={() => setSpaceModal('join')}>
+                加入空间
+              </Button>
             </div>
-          </section>
+          </Panel>
 
-          {/* 动态 */}
-          <section className="ws-section">
-            <div className="ws-section__head">
-              <h2 className="ws-section__title">最近动态</h2>
+          <Panel className="ws-side__panel">
+            <div className="ws-side__head">
+              <h2 className="ws-side__title">最近动态</h2>
             </div>
-            <Card padSm>
-              {activity.length > 0 ? (
-                <div className="ws-activity">
-                  {activity.map((a) => {
-                    const href = activityHref(a);
-                    const inner = (
-                      <>
-                        <span className="dot" aria-hidden="true" />
-                        <span className="ws-activity__body">
-                          <span className="ws-activity__label">{KIND_LABEL[a.kind] || a.label}</span>
-                        </span>
-                        <span className="ws-activity__time">{fmtRelative(a.at)}</span>
-                      </>
-                    );
-                    return href ? (
-                      <Link key={a.id} href={href} className="ws-activity__item">
-                        {inner}
-                      </Link>
-                    ) : (
-                      <div key={a.id} className="ws-activity__item">
-                        {inner}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <EmptyState icon="clock" title="暂无动态" desc="参与的决策与加入的空间将在此展示。" />
-              )}
-            </Card>
-          </section>
-        </>
-      )}
+            {activity.length > 0 ? (
+              <div className="ws-activity">
+                {activity.map((a) => {
+                  const href = activityHref(a);
+                  const body = a.title ? `${a.label}「${a.title}」` : a.label;
+                  const inner = (
+                    <>
+                      <span className="ws-activity__icon" aria-hidden="true">
+                        <Icon name={activityIcon(a)} size={15} />
+                      </span>
+                      <span className="ws-activity__body">
+                        <span className="ws-activity__label">{body}</span>
+                      </span>
+                      <span className="ws-activity__time">{fmtRelative(a.at)}</span>
+                    </>
+                  );
+                  return href ? (
+                    <Link key={a.id} href={href} className="ws-activity__item">
+                      {inner}
+                    </Link>
+                  ) : (
+                    <div key={a.id} className="ws-activity__item">
+                      {inner}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState icon="clock" title="暂无动态" desc="参与的决策与加入的空间将在此展示。" />
+            )}
+          </Panel>
+        </aside>
+      </div>
+
+      {/* 新建空间弹窗 */}
+      <Modal
+        open={spaceModal === 'create'}
+        title="新建空间"
+        onClose={() => !createAction.pending && setSpaceModal(null)}
+        footer={
+          <>
+            <Button variant="ghost" disabled={createAction.pending} onClick={() => setSpaceModal(null)}>
+              取消
+            </Button>
+            <Button variant="primary" loading={createAction.pending} onClick={() => void createAction.run()}>
+              创建空间
+            </Button>
+          </>
+        }
+      >
+        <div className="stack-3">
+          <Field label="空间名称" required hint="2–30 个字">
+            <Input
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              maxLength={30}
+              placeholder="比如：302 宿舍"
+              aria-label="空间名称"
+            />
+          </Field>
+          <Field label="空间用途" required>
+            <Select
+              value={draftPurpose}
+              onChange={(e) => setDraftPurpose(e.target.value)}
+              aria-label="空间用途"
+            >
+              {PURPOSE_OPTIONS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </Modal>
+
+      {/* 加入空间弹窗 */}
+      <Modal
+        open={spaceModal === 'join'}
+        title="加入空间"
+        onClose={() => !joinAction.pending && setSpaceModal(null)}
+        footer={
+          <>
+            <Button variant="ghost" disabled={joinAction.pending} onClick={() => setSpaceModal(null)}>
+              取消
+            </Button>
+            <Button variant="primary" loading={joinAction.pending} onClick={() => void joinAction.run()}>
+              加入空间
+            </Button>
+          </>
+        }
+      >
+        <Field label="邀请码" required hint="向空间发起人索取邀请码">
+          <Input
+            value={draftCode}
+            onChange={(e) => setDraftCode(e.target.value)}
+            maxLength={40}
+            placeholder="输入邀请码"
+            aria-label="邀请码"
+          />
+        </Field>
+      </Modal>
     </div>
   );
 }

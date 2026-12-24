@@ -2,7 +2,7 @@
  * 分账结果视图：AA 分账 / 权重分摊 / 物品分配 / 房租分摊。
  * 金额一律以「分」为输入，经 fmtCents 格式化展示。
  */
-import { Avatar, Badge, BarList, EmptyState, Icon } from '../../ui';
+import { Avatar, Badge, BarList, CopyButton, EmptyState, Icon } from '../../ui';
 import { fmtCents, pct } from '../../lib/format';
 import type { AssignResult, BillResult, Kind, RentResult, ShareResult, SplitResult } from './types';
 
@@ -13,8 +13,29 @@ function BillResultView({ result }: { result: BillResult }) {
   }));
   const transfers = result.transfers || [];
   const transferCount = transfers.length;
+  const transferTotal = transfers.reduce((s, t) => s + (Number(t.amountCents) || 0), 0);
+  const settleText = [
+    '结清清单',
+    `总支出 ${fmtCents(result.totalCents)}`,
+    ...balances.map(
+      (b) =>
+        `${b.name}：已付 ${fmtCents(b.paidCents)}，应付 ${fmtCents(b.owesCents)}，${
+          b.net > 0
+            ? `应收 ${fmtCents(Math.abs(b.net))}`
+            : b.net < 0
+              ? `应付 ${fmtCents(Math.abs(b.net))}`
+              : '已结清'
+        }`
+    ),
+    ...transfers.map((t) => `${t.fromName} → ${t.toName}：${fmtCents(t.amountCents)}`),
+    `转账合计 ${fmtCents(transferTotal)}，共 ${transferCount} 笔`
+  ].join('\n');
   return (
     <div className="stack-4">
+      <div className="row-between wrap">
+        <span className="tl-panel__title">成员结算</span>
+        <CopyButton text={settleText} label="复制结清清单" />
+      </div>
       <div className="tl-list">
         {balances.map((b) => (
           <div className="tl-balance" key={b.id}>
@@ -51,8 +72,12 @@ function BillResultView({ result }: { result: BillResult }) {
       )}
 
       <div className="tl-total">
-        <span className="tl-total__label">合计 · 共 {transferCount} 笔（最少转账方案）</span>
+        <span className="tl-total__label">总支出</span>
         <span className="tl-total__value">{fmtCents(result.totalCents)}</span>
+      </div>
+      <div className="tl-total">
+        <span className="tl-total__label">转账合计 · 共 {transferCount} 笔（最少转账方案）</span>
+        <span className="tl-total__value">{fmtCents(transferTotal)}</span>
       </div>
     </div>
   );

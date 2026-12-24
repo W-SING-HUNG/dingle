@@ -151,6 +151,7 @@ export default function Schedule({ id }: { id?: string }) {
           err={err}
           result={result}
           draft={draft}
+          title={mode === 'view' ? meta?.title || title : title}
           showExportHint={mode === 'edit' && !id}
         />
       </div>
