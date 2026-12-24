@@ -1,139 +1,112 @@
 /**
  * 三大能力模块的小型可视化（纯 CSS / 手写 SVG，静态示例）。
- * - DecisionViz：排名条 + 两两矩阵缩略
- * - SplitViz：三人转账箭头图
- * - ScheduleViz：7 天 × 4 人班表格子
+ * - DecisionViz：胜者条 + 排序选票缩略列表
+ * - SplitViz：最少转账流向缩略图
+ * - ScheduleViz：7 天 × 4 人班表缩略矩阵
  */
+import { Icon } from '../../ui/Icon';
 
-/* ---------------- 决策：排名条 + 矩阵缩略 ---------------- */
+/* ---------------- 决策：胜者条 + 排序选票缩略 ---------------- */
 
 const DECISION_ROWS = [
-  { label: '火锅', value: 4, lead: true },
-  { label: '烧烤', value: 2, lead: false },
-  { label: '奶茶', value: 1, lead: false }
-];
-
-const MATRIX = [
-  [0, 3, 2],
-  [1, 0, 2],
-  [2, 1, 0]
+  { label: '潮汕牛肉火锅', rank: 1, lead: true },
+  { label: '烧烤', rank: 2, lead: false },
+  { label: '日料', rank: 3, lead: false }
 ];
 
 export function DecisionViz() {
   return (
     <div className="md-viz">
-      <div className="dg-bars">
-        {DECISION_ROWS.map((r) => (
-          <div className="dg-bar" data-lead={r.lead ? 'true' : 'false'} key={r.label}>
-            <div className="dg-bar__label">
-              <span className="truncate">{r.label}</span>
-            </div>
-            <div className="dg-bar__value num">{r.value}</div>
-            <div className="dg-bar__track">
-              <div className="dg-bar__fill" style={{ width: `${(r.value / 4) * 100}%` }} />
-            </div>
-          </div>
-        ))}
+      <div className="md-viz__win">
+        <Icon name="trophy" size={15} className="brand-text" />
+        <span className="md-viz__win-label">胜者</span>
+        <strong className="md-viz__win-name">潮汕牛肉火锅</strong>
       </div>
-      <div
-        className="dg-matrix md-viz__matrix"
-        style={{ gridTemplateColumns: `repeat(4, minmax(34px, 1fr))` }}
-        role="img"
-        aria-label="两两对比矩阵缩略示意：行与列交叉处颜色表示胜负"
-      >
-        <div className="dg-matrix__head" />
+      <ol className="md-viz__rank">
         {DECISION_ROWS.map((r) => (
-          <div className="dg-matrix__head" key={r.label}>
-            {r.label}
-          </div>
+          <li key={r.label} className={r.lead ? 'md-viz__rank--lead' : ''}>
+            <span className="md-viz__rank-num num">{r.rank}</span>
+            <span className="truncate">{r.label}</span>
+            {r.lead ? <Icon name="check" size={14} className="jade-text" /> : null}
+          </li>
         ))}
-        {DECISION_ROWS.map((row, i) => (
-          <div key={row.label} className="contents">
-            <div className="dg-matrix__head" style={{ justifyContent: 'flex-start' }}>
-              {row.label}
-            </div>
-            {DECISION_ROWS.map((_, j) => (
-              <div
-                className="dg-matrix__cell num"
-                key={j}
-                data-self={i === j ? 'true' : undefined}
-                data-win={i === j ? undefined : MATRIX[i][j] > MATRIX[j][i] ? 'true' : 'false'}
-              >
-                {MATRIX[i][j]}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+      </ol>
     </div>
   );
 }
 
-/* ---------------- 分配：转账箭头图 ---------------- */
+/* ---------------- 分配：最少转账流向 ---------------- */
 
 export function SplitViz() {
   const nodes = [
-    { id: 'm1', name: '阿航', x: 36, y: 78 },
-    { id: 'm2', name: '大文', x: 214, y: 32 },
-    { id: 'm3', name: '小满', x: 214, y: 124 }
+    { id: 'm1', name: '阿航', x: 42, y: 38 },
+    { id: 'm2', name: '大文', x: 42, y: 122 },
+    { id: 'm3', name: '小满', x: 218, y: 80 }
   ];
   const arrows = [
-    { from: 'm1', to: 'm3', label: '¥18' },
-    { from: 'm2', to: 'm3', label: '¥6' }
+    { from: 'm1', to: 'm3', label: '¥86.00', lx: 122, ly: 44 },
+    { from: 'm2', to: 'm3', label: '¥24.00', lx: 122, ly: 130 }
   ];
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const R = 24;
 
   return (
-    <svg
-      viewBox="0 0 250 156"
-      className="md-viz__svg"
-      role="img"
-      aria-label="三人 AA 分账转账示意图：阿航付给小满 18 元，大文付给小满 6 元，共两笔结清"
-    >
-      <defs>
-        <marker
-          id="md-arrow"
-          viewBox="0 0 10 10"
-          refX="8"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ink-3)" />
-        </marker>
-      </defs>
-      {arrows.map((a, i) => {
-        const s = byId[a.from];
-        const t = byId[a.to];
-        const mx = (s.x + t.x) / 2;
-        const my = (s.y + t.y) / 2;
-        return (
-          <g key={i}>
-            <line
-              x1={s.x + (t.x > s.x ? 24 : -24)}
-              y1={s.y}
-              x2={t.x + (t.x > s.x ? -24 : 24)}
-              y2={t.y}
-              stroke="var(--ink-3)"
-              strokeWidth="1.6"
-              markerEnd="url(#md-arrow)"
-            />
-            <text x={mx} y={my - 6} textAnchor="middle" className="num" fontSize="11" fill="var(--ink-2)">
-              {a.label}
+    <div className="md-viz md-viz--split">
+      <svg
+        viewBox="0 0 260 160"
+        className="md-viz__svg"
+        role="img"
+        aria-label="三人 AA 分账转账示意图：阿航付给小满 86 元，大文付给小满 24 元，共两笔结清"
+      >
+        <defs>
+          <marker
+            id="md-arrow"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ink-3)" />
+          </marker>
+        </defs>
+        {arrows.map((a, i) => {
+          const s = byId[a.from];
+          const t = byId[a.to];
+          const dx = t.x - s.x;
+          const dy = t.y - s.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len;
+          const uy = dy / len;
+          return (
+            <g key={i}>
+              <line
+                x1={s.x + ux * R}
+                y1={s.y + uy * R}
+                x2={t.x - ux * (R + 2)}
+                y2={t.y - uy * (R + 2)}
+                stroke="var(--ink-3)"
+                strokeWidth="1.6"
+                markerEnd="url(#md-arrow)"
+              />
+              <text x={a.lx} y={a.ly} textAnchor="middle" className="num" fontSize="11" fill="var(--ink-2)">
+                {a.label}
+              </text>
+            </g>
+          );
+        })}
+        {nodes.map((n) => (
+          <g key={n.id}>
+            <circle cx={n.x} cy={n.y} r={R} fill="var(--surface)" stroke="var(--line-2)" strokeWidth="1.2" />
+            <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="12" fill="var(--ink-2)">
+              {n.name}
             </text>
           </g>
-        );
-      })}
-      {nodes.map((n) => (
-        <g key={n.id}>
-          <circle cx={n.x} cy={n.y} r="24" fill="var(--paper-2)" stroke="var(--line-2)" strokeWidth="1.2" />
-          <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="12" fill="var(--ink-2)">
-            {n.name}
-          </text>
-        </g>
-      ))}
-    </svg>
+        ))}
+      </svg>
+      <span className="md-viz__tag">最少 2 笔结清</span>
+    </div>
   );
 }
 
@@ -141,7 +114,7 @@ export function SplitViz() {
 
 const DAYS = ['一', '二', '三', '四', '五', '六', '日'];
 const PEOPLE = ['阿航', '小满', '大文', '小周'];
-/* 格子值：人名或空；1 表示该成员这天不可用 */
+/* 格子值：who 值班 / off 休息 / 空 未排 */
 const GRID: Record<string, Record<number, { who?: string; off?: boolean }>> = {
   阿航: { 0: {}, 1: { who: '阿航' }, 2: {}, 3: { off: true }, 4: {}, 5: { who: '阿航' }, 6: {} },
   小满: { 0: { who: '小满' }, 1: {}, 2: { off: true }, 3: {}, 4: { who: '小满' }, 5: {}, 6: {} },
@@ -151,34 +124,47 @@ const GRID: Record<string, Record<number, { who?: string; off?: boolean }>> = {
 
 export function ScheduleViz() {
   return (
-    <div className="md-sched" role="img" aria-label="一周排班示意图：4 名成员、7 天，标出值班与不可用">
-      <div className="md-sched__corner" />
-      {DAYS.map((d) => (
-        <div className="md-sched__head" key={d}>
-          周{d}
-        </div>
-      ))}
-      {PEOPLE.map((p) => (
-        <div key={p} className="contents">
-          <div className="md-sched__label">{p}</div>
-          {DAYS.map((_, day) => {
-            const cell = GRID[p][day];
-            return (
-              <div
-                key={day}
-                className={`md-sched__cell ${cell.who ? 'md-sched__cell--on' : ''} ${
-                  cell.off ? 'md-sched__cell--off' : ''
-                }`}
-                aria-label={
-                  cell.who ? `${p} 周${DAYS[day]} 值班` : cell.off ? `${p} 周${DAYS[day]} 不可用` : ''
-                }
-              >
-                {cell.who ? '值' : cell.off ? '休' : ''}
-              </div>
-            );
-          })}
-        </div>
-      ))}
+    <div className="md-viz md-viz--schedule">
+      <div className="md-sched" role="img" aria-label="一周排班示意图：4 名成员、7 天，标出值班与休息">
+        <div className="md-sched__corner" />
+        {DAYS.map((d) => (
+          <div className="md-sched__head" key={d}>
+            周{d}
+          </div>
+        ))}
+        {PEOPLE.map((p) => (
+          <div key={p} className="contents">
+            <div className="md-sched__label">{p}</div>
+            {DAYS.map((_, day) => {
+              const cell = GRID[p][day];
+              return (
+                <div
+                  key={day}
+                  className={`md-sched__cell ${cell.who ? 'md-sched__cell--on' : ''} ${
+                    cell.off ? 'md-sched__cell--off' : ''
+                  }`}
+                  aria-label={
+                    cell.who ? `${p} 周${DAYS[day]} 值班` : cell.off ? `${p} 周${DAYS[day]} 休息` : ''
+                  }
+                >
+                  {cell.who ? '值' : cell.off ? '休' : ''}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="md-viz__legend">
+        <span className="md-viz__legend-item">
+          <i className="md-viz__swatch md-viz__swatch--on" /> 值班
+        </span>
+        <span className="md-viz__legend-item">
+          <i className="md-viz__swatch md-viz__swatch--off" /> 休息
+        </span>
+        <span className="md-viz__legend-item">
+          <i className="md-viz__swatch" /> 未排
+        </span>
+      </div>
     </div>
   );
 }

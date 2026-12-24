@@ -7,7 +7,6 @@
  */
 import { Link } from '../lib/router';
 import { useDocTitle } from '../lib/hooks';
-import { Button } from '../ui/core';
 import { Icon } from '../ui/Icon';
 import './landing.css';
 
@@ -112,13 +111,19 @@ function CompareCell({ cell }: { cell: Cell }) {
     return (
       <td className="md-yes">
         <span className="row row-2" style={{ gap: 6 }}>
-          <Icon name="check" size={15} />是
+          <Icon name="check" size={15} />
+          <span className="sr-only">是</span>是
         </span>
       </td>
     );
   }
   if (cell.kind === 'no') {
-    return <td className="md-no">—</td>;
+    return (
+      <td className="md-no">
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">不包含</span>
+      </td>
+    );
   }
   return <td>{cell.value}</td>;
 }
@@ -145,6 +150,7 @@ export default function Pricing() {
         <div className="md-plans">
           {PLANS.map((p) => (
             <div className={`md-plan ${p.lead ? 'md-plan--lead' : ''}`} key={p.name}>
+              {p.lead ? <span className="md-plan__badge">推荐</span> : null}
               <div className="md-plan__name">{p.name}</div>
               <div className="md-plan__price">
                 <span className="num">{p.price}</span>
@@ -160,16 +166,17 @@ export default function Pricing() {
                 ))}
               </ul>
               {p.cta.href.startsWith('http') ? (
-                <a href={p.cta.href} target="_blank" rel="noreferrer">
-                  <Button variant={p.cta.variant} size="md" block>
-                    {p.cta.label}
-                  </Button>
+                <a
+                  className={`dg-btn dg-btn--${p.cta.variant} dg-btn--block`}
+                  href={p.cta.href}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {p.cta.label}
                 </a>
               ) : (
-                <Link href={p.cta.href}>
-                  <Button variant={p.cta.variant} size="md" block>
-                    {p.cta.label}
-                  </Button>
+                <Link className={`dg-btn dg-btn--${p.cta.variant} dg-btn--block`} href={p.cta.href}>
+                  {p.cta.label}
                 </Link>
               )}
             </div>
@@ -240,7 +247,7 @@ export default function Pricing() {
         <div className="md-faq">
           {FAQS.map((f) => (
             <details key={f.q}>
-              <summary>
+              <summary className="md-faq__q">
                 {f.q}
                 <Icon name="chevron-down" size={16} className="md-faq-chevron" />
               </summary>
@@ -252,11 +259,9 @@ export default function Pricing() {
 
       {/* 企业定制锚点 */}
       <section className="page md-section" id="enterprise" aria-labelledby="enterprise-title">
-        <div className="md-biz">
+        <div className="md-enterprise">
           <div className="stack-3">
-            <div className="eyebrow" style={{ color: 'color-mix(in srgb, var(--on-ink) 68%, transparent)' }}>
-              企业定制
-            </div>
+            <div className="eyebrow">企业定制</div>
             <h2 id="enterprise-title">私有化部署协助与偏好测试交付</h2>
             <p className="muted">
               面向组织与品牌：提供私有化部署协助、内部培训与使用辅导，以及定制算法评估和群体偏好测试项目交付。方案、规模与周期一事一议。
@@ -268,10 +273,9 @@ export default function Pricing() {
               <li>内部培训与使用辅导</li>
               <li>定制算法评估与偏好测试项目交付</li>
             </ul>
-            <a href={ISSUES_URL} target="_blank" rel="noreferrer">
-              <Button variant="ghost" size="md" icon="external" style={{ color: 'var(--on-ink)' }}>
-                联系项目组对接
-              </Button>
+            <a className="dg-btn dg-btn--secondary" href={ISSUES_URL} target="_blank" rel="noreferrer">
+              联系项目组对接
+              <Icon name="external" size={15} />
             </a>
           </div>
         </div>
