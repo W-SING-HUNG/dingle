@@ -25,7 +25,7 @@ export function CloseModal({
           <Button variant="ghost" onClick={onCancel} disabled={pending}>
             取消
           </Button>
-          <Button variant="danger" loading={pending} onClick={onConfirm}>
+          <Button variant="primary" loading={pending} onClick={onConfirm}>
             确认结束
           </Button>
         </>

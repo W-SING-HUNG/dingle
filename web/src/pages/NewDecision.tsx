@@ -1,7 +1,7 @@
 /**
  * /new 新建决策向导：选方法/模板 → 写选项 → 设置并发布。
  * 拆分见 pages/new/：draft.ts（草稿与持久化）、validation.ts（分步校验）、
- * templates.ts（模板回填）、OptionEditor.tsx、SettingsEditor.tsx。
+ * templates.ts（模板回填）、OptionEditor.tsx、SettingsEditor.tsx、DecisionPreview.tsx。
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, errorText } from '../lib/api';
@@ -10,7 +10,7 @@ import { navigate, useLocation } from '../lib/router';
 import { useAction, useDocTitle } from '../lib/hooks';
 import { tempId } from '../lib/id';
 import { toast } from '../lib/toast';
-import { Badge, Button, Card, Chip, EmptyState, Icon, Panel, Steps } from '../ui';
+import { Badge, Button, Card, EmptyState, Icon, Panel, Steps } from '../ui';
 import { METHOD_META, METHOD_LIST } from './decision/meta';
 import type { Method } from './decision/types';
 import {
@@ -27,6 +27,7 @@ import { validateDraft, type DraftErrors } from './new/validation';
 import { applyTemplate, fetchTemplates, type TemplateItem } from './new/templates';
 import { OptionEditor } from './new/OptionEditor';
 import { SettingsEditor } from './new/SettingsEditor';
+import { DecisionPreview } from './new/DecisionPreview';
 import './decision.css';
 
 const STEPS = ['方法与模板', '选项', '设置与发布'];
@@ -43,6 +44,7 @@ export default function NewDecision() {
   const [tplLoading, setTplLoading] = useState(true);
   const [spacesLoading, setSpacesLoading] = useState(false);
   const [errors, setErrors] = useState<DraftErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const draftRef = useRef(draft);
   useEffect(() => {
@@ -154,6 +156,18 @@ export default function NewDecision() {
     clearErrors(['options']);
   };
 
+  const moveOption = (id: string, dir: -1 | 1) => {
+    setDraft((s) => {
+      const i = s.options.findIndex((o) => o.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= s.options.length) return s;
+      const options = [...s.options];
+      const [item] = options.splice(i, 1);
+      options.splice(j, 0, item);
+      return { ...s, options };
+    });
+  };
+
   const addOption = () => {
     setDraft((s) => ({
       ...s,
@@ -219,30 +233,36 @@ export default function NewDecision() {
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
 
-  const submitAction = useAction(async () => {
-    const payload = {
-      title: draft.title.trim(),
-      description: draft.description.trim(),
-      method: draft.method,
-      options: draft.options.map((o) => ({ label: o.label.trim(), note: o.note.trim() })),
-      settings: {
-        anonymity: draft.anonymity,
-        deadline: deadlineISO(draft.deadlineMode, draft.deadlineCustom),
-        allowChange: draft.allowChange,
-        liveResult: draft.liveResult,
-        quorumPct: Number(draft.quorumPct) || 0,
-        threshold: draft.threshold,
-        guestAllowed: draft.guestAllowed,
-        visibility: 'link',
-        maxPoints: draft.maxPoints
-      },
-      spaceId: draft.spaceId || null
-    };
-    const res = await api.post<{ decision: { id: string } }>('/api/decisions', payload);
-    clearDraft();
-    toast.success('决策已创建，可复制链接发送给参与者。');
-    navigate(`/d/${res.decision.id}`);
-  });
+  const submitAction = useAction(
+    async () => {
+      const payload = {
+        title: draft.title.trim(),
+        description: draft.description.trim(),
+        method: draft.method,
+        options: draft.options.map((o) => ({ label: o.label.trim(), note: o.note.trim() })),
+        settings: {
+          anonymity: draft.anonymity,
+          deadline: deadlineISO(draft.deadlineMode, draft.deadlineCustom),
+          allowChange: draft.allowChange,
+          liveResult: draft.liveResult,
+          quorumPct: Number(draft.quorumPct) || 0,
+          threshold: draft.threshold,
+          guestAllowed: draft.guestAllowed,
+          visibility: 'link',
+          maxPoints: draft.maxPoints
+        },
+        spaceId: draft.spaceId || null
+      };
+      const res = await api.post<{ decision: { id: string } }>('/api/decisions', payload);
+      clearDraft();
+      toast.success('决策已创建，可复制链接发送给参与者。');
+      navigate(`/d/${res.decision.id}`);
+    },
+    {
+      onError: (e) => setSubmitError(errorText(e)),
+      onSuccess: () => setSubmitError(null)
+    }
+  );
 
   const submit = () => {
     if (!validate()) return;
@@ -254,14 +274,14 @@ export default function NewDecision() {
 
   return (
     <div className="page" style={{ paddingBlock: '32px 80px' }}>
-      <div className="stack-4" style={{ maxWidth: 760, margin: '0 auto' }}>
-        <div className="row-between wrap">
+      <div className="nv-shell">
+        <header className="nv-head">
           <div>
             <div className="eyebrow">发起决策</div>
-            <h1 style={{ fontSize: 'var(--t-2xl)', marginTop: 8 }}>发起新决策</h1>
+            <h1 className="nv-head__title">发起新决策</h1>
           </div>
           <Steps steps={STEPS} current={step} />
-        </div>
+        </header>
 
         {anonymous && (
           <Card brand padSm>
@@ -277,189 +297,167 @@ export default function NewDecision() {
           </Card>
         )}
 
-        {step === 0 && (
-          <div className="stack-5 anim-fade-up">
-            <section>
-              <h2 className="t-lg" style={{ marginBottom: 4 }}>
-                选一个现成模板
-              </h2>
-              <p className="t-sm muted" style={{ marginBottom: 16 }}>
-                选择场景模板后，标题、选项与方法自动填入，可按需修改。
-              </p>
-              {tplLoading ? (
-                <div className="dg-empty">
-                  <div className="dg-skel" style={{ width: 120, height: 120, borderRadius: 'var(--r-lg)' }} />
-                </div>
-              ) : templates.length === 0 ? (
-                <EmptyState icon="inbox" title="暂无可用模板" desc="可直接选择投票方式开始。" />
-              ) : (
-                <div className="grid g2">
-                  {templates.map((tpl) => {
-                    const active = draft.title === tpl.title;
-                    return (
+        <div className="nv-grid">
+          <main className="nv-main">
+            {step === 0 && (
+              <div className="stack-5 anim-fade-up">
+                <section>
+                  <div className="nv-section-head">
+                    <div>
+                      <h2 className="t-lg">选一个现成模板</h2>
+                      <p className="t-sm muted">选择场景模板后，标题、选项与方法自动填入，可按需修改。</p>
+                    </div>
+                  </div>
+                  {tplLoading ? (
+                    <div className="nv-empty">
+                      <div
+                        className="dg-skel"
+                        style={{ width: 120, height: 120, borderRadius: 'var(--r-lg)' }}
+                      />
+                    </div>
+                  ) : templates.length === 0 ? (
+                    <EmptyState icon="inbox" title="暂无可用模板" desc="可直接选择投票方式开始。" />
+                  ) : (
+                    <div className="nv-tpl-grid">
+                      {templates.map((tpl) => {
+                        const active = draft.title === tpl.title;
+                        return (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            className="nv-tpl-card"
+                            data-active={active}
+                            aria-pressed={active}
+                            onClick={() => applyTemplateClick(tpl)}
+                          >
+                            <div className="nv-tpl-card__top">
+                              <span className="nv-tpl-card__icon">
+                                <Icon name={METHOD_META[tpl.method]?.icon || 'target'} size={18} />
+                              </span>
+                              <strong className="nv-tpl-card__title">{tpl.title}</strong>
+                              <Badge tone="outline" className="nv-tpl-card__badge">
+                                {METHOD_META[tpl.method]?.label || tpl.method}
+                              </Badge>
+                            </div>
+                            {tpl.description ? <p className="nv-tpl-card__desc">{tpl.description}</p> : null}
+                            {tpl.tags?.length ? (
+                              <p className="nv-tpl-card__tags">{tpl.tags.join(' · ')}</p>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                <section>
+                  <div className="nv-section-head">
+                    <div>
+                      <h2 className="t-lg">投票方式</h2>
+                      <p className="t-sm muted">各投票方式对应不同适用场景，发布前可调整。</p>
+                    </div>
+                  </div>
+                  <div className="nv-method-grid" role="radiogroup" aria-label="投票方式">
+                    {METHOD_LIST.map((m, i) => (
                       <button
-                        key={tpl.id}
+                        ref={(el) => {
+                          methodRefs.current[i] = el;
+                        }}
+                        key={m}
                         type="button"
-                        className="dg-card dg-card--hover dg-card--pad-sm dg-tpl-card dg-tpl-card__btn"
-                        data-active={active}
-                        aria-pressed={active}
-                        onClick={() => applyTemplateClick(tpl)}
+                        role="radio"
+                        aria-checked={draft.method === m}
+                        tabIndex={draft.method === m ? 0 : -1}
+                        className="dg-radiocard nv-method-card"
+                        data-active={draft.method === m ? 'true' : 'false'}
+                        onClick={() => setMethod(m)}
+                        onKeyDown={(e) => onMethodKeyDown(e, i)}
                       >
-                        <div className="row-between wrap" style={{ gap: 8 }}>
-                          <strong>{tpl.title}</strong>
-                          <Badge tone="outline">{METHOD_META[tpl.method]?.label || tpl.method}</Badge>
-                        </div>
-                        {tpl.description ? (
-                          <p className="t-sm muted clamp-2" style={{ marginTop: 6 }}>
-                            {tpl.description}
-                          </p>
-                        ) : null}
-                        {tpl.tags?.length ? (
-                          <div className="row row-2 wrap" style={{ marginTop: 10 }}>
-                            {tpl.tags.map((tag) => (
-                              <Chip key={tag}>{tag}</Chip>
-                            ))}
-                          </div>
-                        ) : null}
+                        <span className="dg-radiocard__icon">
+                          <Icon name={METHOD_META[m].icon} size={18} />
+                        </span>
+                        <span className="grow">
+                          <span className="dg-radiocard__title">{METHOD_META[m].label}</span>
+                          <span className="dg-radiocard__desc">{METHOD_META[m].when}</span>
+                        </span>
                       </button>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            <section>
-              <h2 className="t-lg" style={{ marginBottom: 4 }}>
-                投票方式
-              </h2>
-              <p className="t-sm muted" style={{ marginBottom: 16 }}>
-                各投票方式对应不同适用场景，发布前可调整。
-              </p>
-              <div className="grid g2" role="radiogroup" aria-label="投票方式">
-                {METHOD_LIST.map((m, i) => (
-                  <button
-                    ref={(el) => {
-                      methodRefs.current[i] = el;
-                    }}
-                    key={m}
-                    type="button"
-                    role="radio"
-                    aria-checked={draft.method === m}
-                    tabIndex={draft.method === m ? 0 : -1}
-                    className="dg-radiocard"
-                    data-active={draft.method === m ? 'true' : 'false'}
-                    onClick={() => setMethod(m)}
-                    onKeyDown={(e) => onMethodKeyDown(e, i)}
-                  >
-                    <span className="dg-radiocard__icon">
-                      <Icon name={METHOD_META[m].icon} size={18} />
-                    </span>
-                    <span className="grow">
-                      <span className="dg-radiocard__title">{METHOD_META[m].label}</span>
-                      <span className="dg-radiocard__desc">{METHOD_META[m].when}</span>
-                    </span>
-                  </button>
-                ))}
+                    ))}
+                  </div>
+                  <p className="nv-method-note t-sm muted">{METHOD_META[draft.method].algo}</p>
+                  <div className="row row-2 wrap" style={{ marginTop: 16 }}>
+                    <Button variant="secondary" size="sm" icon="upload" onClick={fillSample}>
+                      填入示例草稿
+                    </Button>
+                  </div>
+                </section>
               </div>
-              <div className="row row-2 wrap" style={{ marginTop: 16 }}>
-                <Button variant="quiet" size="sm" icon="upload" onClick={fillSample}>
-                  填入示例草稿
-                </Button>
+            )}
+
+            {step === 1 && (
+              <div className="stack-5 anim-fade-up">
+                <OptionEditor
+                  draft={draft}
+                  errors={errors}
+                  onUpdateOption={updateOption}
+                  onMoveOption={moveOption}
+                  onAddOption={addOption}
+                  onRemoveOption={removeOption}
+                />
               </div>
-            </section>
+            )}
 
-            <div className="row-between">
-              <Button variant="ghost" onClick={back} disabled>
-                上一步
-              </Button>
-              <Button variant="primary" onClick={next}>
-                下一步：写选项
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {step === 1 && (
-          <div className="stack-5 anim-fade-up">
-            <section className="stack-3">
-              <OptionEditor
-                draft={draft}
-                errors={errors}
-                onUpdateOption={updateOption}
-                onAddOption={addOption}
-                onRemoveOption={removeOption}
-              />
-            </section>
-
-            <div className="row-between">
-              <Button variant="secondary" onClick={back}>
-                上一步
-              </Button>
-              <Button variant="primary" onClick={next}>
-                下一步：设置
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="stack-5 anim-fade-up">
-            <SettingsEditor
-              draft={draft}
-              errors={errors}
-              spaces={spaces}
-              spacesLoading={spacesLoading}
-              patch={patch}
-            />
-
-            <Panel>
-              <div className="stack-2">
-                <div className="eyebrow">确认信息</div>
-                <dl className="dg-kv">
-                  <dt>标题</dt>
-                  <dd>{draft.title.trim() || '—'}</dd>
-                </dl>
-                <dl className="dg-kv">
-                  <dt>方式</dt>
-                  <dd>{METHOD_META[draft.method].label}</dd>
-                </dl>
-                <dl className="dg-kv">
-                  <dt>选项</dt>
-                  <dd>{draft.options.map((o) => o.label.trim() || '（未填）').join('、')}</dd>
-                </dl>
-                <dl className="dg-kv">
-                  <dt>截止</dt>
-                  <dd>
-                    {draft.deadlineMode === 'none'
-                      ? '不设截止'
-                      : deadlineISO(draft.deadlineMode, draft.deadlineCustom)
-                          ?.slice(0, 16)
-                          .replace('T', ' ') || '—'}
-                  </dd>
-                </dl>
+            {step === 2 && (
+              <div className="stack-5 anim-fade-up">
+                <SettingsEditor
+                  draft={draft}
+                  errors={errors}
+                  spaces={spaces}
+                  spacesLoading={spacesLoading}
+                  patch={patch}
+                />
               </div>
-            </Panel>
+            )}
 
-            <div className="row-between">
-              <Button variant="secondary" onClick={back}>
+            {submitError && (
+              <div role="alert">
+                <Panel className="nv-submit-err">
+                  <span className="dg-err">
+                    <Icon name="alert" size={13} /> {submitError}
+                  </span>
+                </Panel>
+              </div>
+            )}
+
+            <footer className="nv-action-bar">
+              <Button variant="ghost" onClick={back} disabled={step === 0}>
                 上一步
               </Button>
               <div className="row row-2">
-                <Button variant="ghost" onClick={() => navigate('/app')}>
-                  取消
-                </Button>
-                <Button
-                  variant="primary"
-                  loading={submitAction.pending}
-                  onClick={submit}
-                  disabled={anonymous || Object.keys(errors).length > 0}
-                >
-                  发布决策
-                </Button>
+                {step === 2 && (
+                  <Button variant="ghost" onClick={() => navigate('/app')}>
+                    取消
+                  </Button>
+                )}
+                {step < 2 ? (
+                  <Button variant="primary" onClick={next}>
+                    {step === 0 ? '下一步：写选项' : '下一步：设置'}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    loading={submitAction.pending}
+                    onClick={submit}
+                    disabled={anonymous || Object.keys(errors).length > 0}
+                  >
+                    发布决策
+                  </Button>
+                )}
               </div>
-            </div>
-          </div>
-        )}
+            </footer>
+          </main>
+
+          <DecisionPreview draft={draft} />
+        </div>
       </div>
     </div>
   );

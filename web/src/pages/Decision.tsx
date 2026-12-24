@@ -10,6 +10,7 @@ import { navigate, Link } from '../lib/router';
 import { toast } from '../lib/toast';
 import { useCountdown } from '../lib/hooks';
 import { copyText } from '../lib/download';
+import { fmtDateTime } from '../lib/format';
 import { Button, CopyButton, EmptyState, Panel } from '../ui';
 import { useDecision } from './decision/useDecision';
 import { useBallotController } from './decision/useBallot';
@@ -136,9 +137,19 @@ export default function Decision({ id }: Props) {
     else toast.error('复制链接失败，请手动复制浏览器地址');
   };
 
+  const copyInvite = async () => {
+    const lines = [`【投票】${decision.title.trim() || '未定标题'}`];
+    if (decision.description.trim()) lines.push(decision.description.trim());
+    lines.push(`截止时间：${decision.deadline ? fmtDateTime(decision.deadline) : '不限'}`);
+    lines.push(`${settings.guestAllowed ? '点链接参与（无需注册）' : '登录后参与'}：${absUrl}`);
+    const ok = await copyText(lines.join('\n'));
+    if (ok) toast.success('邀请文案已复制，可直接粘贴到群聊');
+    else toast.error('复制失败，请手动复制链接');
+  };
+
   return (
     <div className="page" style={{ paddingBlock: '28px 80px' }}>
-      <div className="stack-4" style={{ maxWidth: 1080, margin: '0 auto' }}>
+      <div className="dc-shell">
         <DecisionHeader decision={decision} liveStatus={liveStatus} onReconnect={reconnect} />
 
         {decision.status === 'canceled' && (
@@ -148,8 +159,8 @@ export default function Decision({ id }: Props) {
           </Panel>
         )}
 
-        <div className="dg-detail-grid">
-          <div className="stack-4">
+        <div className="dc-detail-grid">
+          <div className="stack-4 dc-main-col">
             <VotePanelCard
               decision={decision}
               ballot={{ draft: ballot.draft, editing: ballot.editing, voteError: ballot.voteError }}
@@ -169,19 +180,26 @@ export default function Decision({ id }: Props) {
           <ResultPreview decision={decision} result={result} />
         </div>
 
-        <div className="row row-2 wrap" style={{ gap: 10, justifyContent: 'flex-end' }}>
-          <CopyButton text={absUrl} label="复制链接" doneLabel="已复制" variant="quiet" />
-          <Button variant="quiet" icon="share" onClick={share}>
-            分享
-          </Button>
-          {decision.canManage && isOpen && (
-            <Button variant="danger" icon="flag" onClick={() => setCloseOpen(true)}>
-              结束并公布结果
+        <div className="dc-action-bar">
+          <div className="row row-2 wrap" style={{ gap: 10 }}>
+            <CopyButton text={absUrl} label="复制链接" doneLabel="已复制" variant="quiet" />
+            <Button variant="quiet" icon="mail" onClick={copyInvite}>
+              复制邀请文案
             </Button>
-          )}
-          <Link href={`/d/${id}/result`}>
-            <Button variant="secondary">查看完整结果</Button>
-          </Link>
+            <Button variant="quiet" icon="share" onClick={share}>
+              分享
+            </Button>
+          </div>
+          <div className="row row-2 wrap" style={{ gap: 10 }}>
+            {decision.canManage && isOpen && (
+              <Button variant="secondary" icon="flag" onClick={() => setCloseOpen(true)}>
+                结束并公布结果
+              </Button>
+            )}
+            <Link href={`/d/${id}/result`}>
+              <Button variant="secondary">查看完整结果</Button>
+            </Link>
+          </div>
         </div>
       </div>
 

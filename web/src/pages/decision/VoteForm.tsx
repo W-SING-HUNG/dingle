@@ -26,6 +26,28 @@ interface VoteFormProps {
   thresholdHint?: string;
 }
 
+const YES_NO_LABEL: Record<string, string> = { yes: '赞成', no: '反对', abstain: '弃权' };
+
+function summaryText(decision: DecisionDTO, draft: BallotDraft): string {
+  const byId = (id: string) => decision.options.find((o) => o.id === id)?.label || id;
+  switch (draft.kind) {
+    case 'single':
+      return draft.selected ? `已选择：${byId(draft.selected)}` : '尚未选择选项';
+    case 'approval':
+      return `已选 ${draft.selected.size} 项`;
+    case 'ranking':
+      return `已排 ${draft.ranked.length} 项`;
+    case 'score':
+      return `已打分 ${Object.values(draft.scores).filter((v) => v != null).length} 项`;
+    case 'budget': {
+      const spent = Object.values(draft.allocations).reduce((s, v) => s + Math.max(0, v || 0), 0);
+      return `剩余 ${(decision.settings.maxPoints || 100) - spent} 点`;
+    }
+    case 'yes_no':
+      return draft.choice ? `态度：${YES_NO_LABEL[draft.choice]}` : '尚未表态';
+  }
+}
+
 export function VoteForm({ decision, draft, onPatch, onVote, pending, error, thresholdHint }: VoteFormProps) {
   const options = decision.options;
 
@@ -117,9 +139,12 @@ export function VoteForm({ decision, draft, onPatch, onVote, pending, error, thr
           <Icon name="alert" size={13} /> {error}
         </span>
       )}
-      <Button type="submit" variant="primary" block loading={pending} disabled={pending}>
-        提交选票
-      </Button>
+      <div className="dc-vote-foot">
+        <span className="t-sm muted">{summaryText(decision, draft)}</span>
+        <Button type="submit" variant="primary" loading={pending} disabled={pending}>
+          提交选票
+        </Button>
+      </div>
     </form>
   );
 }

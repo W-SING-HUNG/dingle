@@ -3,7 +3,7 @@
  */
 import { Card, Panel } from '../../ui';
 import { Link } from '../../lib/router';
-import { ResultBars, ResultExplanation, ResultIntegrity, ResultMatrix } from './result-view';
+import { ResultBars, ResultExplanation, ResultIntegrity } from './result-view';
 import type { DecisionDTO, Result } from './types';
 
 export function ResultPreview({ decision, result }: { decision: DecisionDTO; result: Result | null }) {
@@ -13,7 +13,7 @@ export function ResultPreview({ decision, result }: { decision: DecisionDTO; res
     <Card className="stack-4" padSm>
       <div className="row-between wrap">
         <h2 className="t-lg">当前结果</h2>
-        <Link className="t-sm muted" href={`/d/${decision.id}/result`}>
+        <Link className="t-sm" href={`/d/${decision.id}/result`}>
           完整结果 →
         </Link>
       </div>
@@ -33,8 +33,7 @@ export function ResultPreview({ decision, result }: { decision: DecisionDTO; res
       ) : (
         <div className="stack-3">
           <ResultBars result={result} />
-          <ResultMatrix result={result} options={decision.options} />
-          <ResultExplanation result={result} />
+          <ResultExplanation result={result} compact />
           <ResultIntegrity result={result} compact />
         </div>
       )}

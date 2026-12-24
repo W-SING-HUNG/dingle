@@ -65,7 +65,10 @@ describe('YesNoPanel 表决组', () => {
 describe('BudgetPanel 预算分配', () => {
   it('展示剩余点数徽标', () => {
     render(<BudgetPanel options={options} allocations={{ o1: 10 }} maxPoints={100} onAlloc={vi.fn()} />);
-    expect(screen.getByText('90 / 100 剩余')).toBeInTheDocument();
+    expect(
+      screen.getByText((_, el) => el?.textContent?.replace(/\s+/g, ' ').trim() === '已分配 10 / 100 点')
+    ).toBeInTheDocument();
+    expect(screen.getByText(/剩余 90 点/)).toBeInTheDocument();
   });
 
   it('减 1 / 减 10 按钮带正确 aria-label 与 minus 图标', () => {
