@@ -45,6 +45,8 @@ function MatrixView({ draft, result }: { draft: SchedDraft; result: SchedResult 
 
   return (
     <div>
+      {/* 可横向滚动的区域需要能用键盘聚焦，便于键盘用户滚动查看整周（可滚动区域模式） */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="tl-scroll-x tl-smat" tabIndex={0} role="region" aria-label="班表矩阵（可左右滚动）">
         <table className="tl-smat-table">
           <thead>
